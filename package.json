@@ -1,0 +1,13 @@
+{
+  "name": "dez-archive",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "test": "npm --prefix plugin test",
+    "build": "npm --prefix plugin run build",
+    "check": "npm --prefix plugin run check",
+    "typecheck": "npm --prefix plugin run typecheck",
+    "dev:server": "npm --prefix plugin run dev:server"
+  },
+  "type": "commonjs"
+}

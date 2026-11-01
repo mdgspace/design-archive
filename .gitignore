@@ -1,0 +1,17 @@
+node_modules/
+plugin/dist/
+__pycache__/
+*.py[cod]
+*.log
+.env
+.env.*
+*.pem
+*.key
+*.token
+*credentials*
+*secret*
+*.zip
+/the_scare_co_*.json
+/the_scare_co_copy__btc_MVT95VPW_bundle/
+/docs/
+*.md
