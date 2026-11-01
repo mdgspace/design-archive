@@ -1,0 +1,425 @@
+{
+  "$comment": "Fixture trees for pure-function discovery tests (plan §12.1, §3.8). Coordinates are approximate; expected.elementCount matches the trees as written (they are abbreviated from the real full-count cases). Spot-check in the real Figma fixture file dez-archive-fixtures.fig before trusting acceptance criteria.",
+  "cases": [
+    {
+      "name": "icon-row",
+      "description": "Row of vector icons inside a container-named frame (abbrev: 2 of 20) -> each icon is its own element, not one blob",
+      "granularity": "balanced",
+      "tree": {
+        "id": "page",
+        "name": "Page 1",
+        "type": "PAGE",
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0,
+        "visible": true,
+        "children": [
+          {
+            "id": "1:1",
+            "name": "Frame 12",
+            "type": "FRAME",
+            "x": 0,
+            "y": 0,
+            "width": 520,
+            "height": 40,
+            "visible": true,
+            "children": [
+              { "id": "2:1", "name": "icon/arrow-up", "type": "VECTOR", "x": 8, "y": 8, "width": 24, "height": 24, "visible": true },
+              { "id": "2:2", "name": "icon/arrow-down", "type": "VECTOR", "x": 40, "y": 8, "width": 24, "height": 24, "visible": true }
+            ]
+          }
+        ]
+      },
+      "expected": { "elementCount": 2, "discoveredBy": ["heuristic"], "sampleType": "icon" }
+    },
+    {
+      "name": "component-set",
+      "description": "Button set with 2 variants plus one instance of a variant -> variants archive separately and the instance is preserved to retain distinct design and overrides",
+      "granularity": "balanced",
+      "tree": {
+        "id": "page",
+        "name": "Page 1",
+        "type": "PAGE",
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0,
+        "visible": true,
+        "children": [
+          {
+            "id": "10:1",
+            "name": "Button",
+            "type": "COMPONENT_SET",
+            "x": 0,
+            "y": 0,
+            "width": 800,
+            "height": 400,
+            "visible": true,
+            "children": [
+              { "id": "10:2", "name": "variant=primary", "type": "COMPONENT", "x": 0, "y": 0, "width": 120, "height": 40, "visible": true, "mainComponentId": "btn-primary" },
+              { "id": "10:3", "name": "variant=disabled", "type": "COMPONENT", "x": 130, "y": 0, "width": 120, "height": 40, "visible": true, "mainComponentId": "btn-disabled" }
+            ]
+          },
+          {
+            "id": "11:1",
+            "name": "Login screen",
+            "type": "FRAME",
+            "x": 900,
+            "y": 0,
+            "width": 1440,
+            "height": 900,
+            "visible": true,
+            "children": [
+              { "id": "11:2", "name": "btn/primary/instance", "type": "INSTANCE", "x": 24, "y": 24, "width": 120, "height": 40, "visible": true, "mainComponentId": "btn-primary" }
+            ]
+          }
+        ]
+      },
+      "expected": { "elementCount": 3, "discoveredBy": ["component_library", "heuristic"], "sampleType": "component" }
+    },
+    {
+      "name": "nested-wrappers",
+      "description": "'Group 1' -> 'Group 2' -> single vector marks; container names stop the climb — resolves to ONE element at the mark",
+      "granularity": "balanced",
+      "tree": {
+        "id": "page",
+        "name": "Page 1",
+        "type": "PAGE",
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0,
+        "visible": true,
+        "children": [
+          {
+            "id": "20:1",
+            "name": "Artboard",
+            "type": "FRAME",
+            "x": 0,
+            "y": 0,
+            "width": 500,
+            "height": 500,
+            "visible": true,
+            "children": [
+              {
+                "id": "20:2",
+                "name": "Group 1",
+                "type": "GROUP",
+                "x": 100,
+                "y": 100,
+                "width": 100,
+                "height": 100,
+                "visible": true,
+                "children": [
+                  {
+                    "id": "20:3",
+                    "name": "Group 2",
+                    "type": "GROUP",
+                    "x": 100,
+                    "y": 100,
+                    "width": 100,
+                    "height": 100,
+                    "visible": true,
+                    "children": [
+                      { "id": "20:4", "name": "marks", "type": "VECTOR", "x": 100, "y": 100, "width": 100, "height": 100, "visible": true }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": { "elementCount": 1, "discoveredBy": ["heuristic"], "sampleType": "logo" }
+    },
+    {
+      "name": "tiny-noise",
+      "description": "Sub-threshold spacers (abbrev: 2 of 100) -> nothing survives the size filter; whole frame archived as fallback and flagged for review",
+      "granularity": "balanced",
+      "tree": {
+        "id": "page",
+        "name": "Page 1",
+        "type": "PAGE",
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0,
+        "visible": true,
+        "children": [
+          {
+            "id": "30:1",
+            "name": "Spacers",
+            "type": "FRAME",
+            "x": 0,
+            "y": 0,
+            "width": 200,
+            "height": 200,
+            "visible": true,
+            "children": [
+              { "id": "30:2", "name": "spacer-1", "type": "RECTANGLE", "x": 0, "y": 0, "width": 4, "height": 4, "visible": true },
+              { "id": "30:3", "name": "spacer-2", "type": "RECTANGLE", "x": 8, "y": 0, "width": 4, "height": 4, "visible": true }
+            ]
+          }
+        ]
+      },
+      "expected": { "elementCount": 1, "discoveredBy": ["frame_fallback"], "sampleType": "unknown" }
+    },
+    {
+      "name": "section-named-archive",
+      "description": "A SECTION named 'Archive / Icons' containing icon vectors (abbrev: 2 of 10) -> naming convention is the discovery strategy",
+      "granularity": "balanced",
+      "tree": {
+        "id": "page",
+        "name": "Page 1",
+        "type": "PAGE",
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0,
+        "visible": true,
+        "children": [
+          {
+            "id": "40:1",
+            "name": "Archive / Icons",
+            "type": "SECTION",
+            "x": 0,
+            "y": 0,
+            "width": 400,
+            "height": 400,
+            "visible": true,
+            "children": [
+              { "id": "41:1", "name": "icon-search", "type": "VECTOR", "x": 0, "y": 0, "width": 24, "height": 24, "visible": true },
+              { "id": "41:2", "name": "icon-menu", "type": "VECTOR", "x": 32, "y": 0, "width": 24, "height": 24, "visible": true }
+            ]
+          }
+        ]
+      },
+      "expected": { "elementCount": 2, "discoveredBy": ["section"], "sampleType": "icon" }
+    },
+    {
+      "name": "oversize-frame",
+      "description": "6000x800 frame with nothing inside -> archived whole via fallback, 'oversize' signal recorded",
+      "granularity": "balanced",
+      "tree": {
+        "id": "page",
+        "name": "Page 1",
+        "type": "PAGE",
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0,
+        "visible": true,
+        "children": [
+          { "id": "50:1", "name": "banner-long", "type": "FRAME", "x": 0, "y": 0, "width": 6000, "height": 800, "visible": true, "children": [] }
+        ]
+      },
+      "expected": { "elementCount": 1, "discoveredBy": ["frame_fallback"], "sampleType": "frame", "flag": "oversize" }
+    },
+    {
+      "name": "social-post",
+      "description": "1080x1080 named social post with text + logo instance -> pass 1 archives the whole post (review flag); pass 2 rescues the unique logo instance; text is skipped",
+      "granularity": "balanced",
+      "tree": {
+        "id": "page",
+        "name": "Page 1",
+        "type": "PAGE",
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0,
+        "visible": true,
+        "children": [
+          {
+            "id": "60:1",
+            "name": "social-post-01",
+            "type": "FRAME",
+            "x": 0,
+            "y": 0,
+            "width": 1080,
+            "height": 1080,
+            "visible": true,
+            "children": [
+              { "id": "60:2", "name": "headline", "type": "TEXT", "x": 48, "y": 120, "width": 900, "height": 120, "visible": true },
+              { "id": "60:3", "name": "logo instance", "type": "INSTANCE", "x": 480, "y": 480, "width": 96, "height": 96, "visible": true, "mainComponentId": "logo-mark" }
+            ]
+          }
+        ]
+      },
+      "expected": { "elementCount": 2, "discoveredBy": ["frame_fallback", "heuristic"], "sampleType": "social-post" }
+    },
+    {
+      "name": "masked-group",
+      "description": "Group containing a mask child + vector art -> atomic; archived whole, never split (§3.8.3)",
+      "granularity": "balanced",
+      "tree": {
+        "id": "page",
+        "name": "Page 1",
+        "type": "PAGE",
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0,
+        "visible": true,
+        "children": [
+          {
+            "id": "70:1",
+            "name": "Artboard 3",
+            "type": "FRAME",
+            "x": 0,
+            "y": 0,
+            "width": 600,
+            "height": 600,
+            "visible": true,
+            "children": [
+              {
+                "id": "70:2",
+                "name": "Highlight",
+                "type": "GROUP",
+                "x": 50,
+                "y": 50,
+                "width": 200,
+                "height": 200,
+                "visible": true,
+                "children": [
+                  { "id": "70:3", "name": "mask-shape", "type": "RECTANGLE", "x": 50, "y": 50, "width": 200, "height": 200, "visible": true, "isMask": true },
+                  { "id": "70:4", "name": "art-layer", "type": "VECTOR", "x": 80, "y": 60, "width": 140, "height": 160, "visible": true }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": { "elementCount": 1, "discoveredBy": ["heuristic"], "sampleType": "unknown" }
+    },
+    {
+      "name": "export-slice",
+      "description": "Unnamed group explicitly marked for export -> high-confidence whole element even before naming heuristics (§3.8.1)",
+      "granularity": "balanced",
+      "tree": {
+        "id": "page",
+        "name": "Page 1",
+        "type": "PAGE",
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0,
+        "visible": true,
+        "children": [
+          {
+            "id": "80:1",
+            "name": "Artboard 9",
+            "type": "FRAME",
+            "x": 0,
+            "y": 0,
+            "width": 600,
+            "height": 600,
+            "visible": true,
+            "children": [
+              {
+                "id": "80:2",
+                "name": "Sketch 4",
+                "type": "GROUP",
+                "x": 32,
+                "y": 32,
+                "width": 220,
+                "height": 180,
+                "visible": true,
+                "exportSettings": ["PNG"],
+                "children": [
+                  { "id": "80:3", "name": "Vector", "type": "VECTOR", "x": 32, "y": 32, "width": 220, "height": 180, "visible": true }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": { "elementCount": 1, "discoveredBy": ["heuristic"], "sampleType": "unknown" }
+    },
+    {
+      "name": "fragment-cluster",
+      "description": "Asset board containing download packs with loose atom paths inside -> the pack carrier is the element, not its fragments (real-file evidence from 'the scare co.' Frame 2)",
+      "granularity": "balanced",
+      "tree": {
+        "id": "page",
+        "name": "Page 1",
+        "type": "PAGE",
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0,
+        "visible": true,
+        "children": [
+          {
+            "id": "90:1",
+            "name": "Frame 2",
+            "type": "FRAME",
+            "x": 0,
+            "y": 0,
+            "width": 2853,
+            "height": 3402,
+            "visible": true,
+            "children": [
+              {
+                "id": "90:2",
+                "name": "download 1",
+                "type": "GROUP",
+                "x": 0,
+                "y": 0,
+                "width": 200,
+                "height": 300,
+                "visible": true,
+                "children": [
+                  { "id": "90:3", "name": "Vector 4", "type": "VECTOR", "x": 0, "y": 0, "width": 31, "height": 138, "visible": true },
+                  { "id": "90:4", "name": "Vector 5", "type": "VECTOR", "x": 40, "y": 0, "width": 28, "height": 138, "visible": true },
+                  { "id": "90:5", "name": "Vector 10", "type": "VECTOR", "x": 80, "y": 0, "width": 19, "height": 138, "visible": true }
+                ]
+              },
+              {
+                "id": "90:6",
+                "name": "Scarecrow Free SVG File 1",
+                "type": "GROUP",
+                "x": 220,
+                "y": 0,
+                "width": 200,
+                "height": 300,
+                "visible": true,
+                "children": [
+                  { "id": "90:7", "name": "scarecrow-body", "type": "VECTOR", "x": 220, "y": 0, "width": 90, "height": 200, "visible": true },
+                  { "id": "90:8", "name": "scarecrow-hat", "type": "VECTOR", "x": 240, "y": 40, "width": 40, "height": 34, "visible": true }
+                ]
+              },
+              {
+                "id": "90:9",
+                "name": "download 2",
+                "type": "GROUP",
+                "x": 440,
+                "y": 0,
+                "width": 200,
+                "height": 300,
+                "visible": true,
+                "children": [
+                  {
+                    "id": "90:10",
+                    "name": "Group 3",
+                    "type": "GROUP",
+                    "x": 440,
+                    "y": 0,
+                    "width": 200,
+                    "height": 300,
+                    "visible": true,
+                    "children": [
+                      { "id": "90:11", "name": "Vector 1", "type": "VECTOR", "x": 440, "y": 0, "width": 30, "height": 138, "visible": true },
+                      { "id": "90:12", "name": "Vector 2", "type": "VECTOR", "x": 480, "y": 0, "width": 26, "height": 137, "visible": true }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": { "elementCount": 3, "discoveredBy": ["heuristic"], "sampleType": "unknown" }
+    }
+  ]
+}
