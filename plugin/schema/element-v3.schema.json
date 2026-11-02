@@ -1,0 +1,437 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://dez.archive/schemas/element-schema-v3.json",
+  "title": "dez-Archive Metadata Schema v3",
+  "description": "Machine-readable JSON schema for dez-Archive batch envelopes and element records (Schema Version 3). Single source of truth for plugin export and backend ingestion.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "batchId",
+    "fileKey",
+    "fileKeySource",
+    "fileName",
+    "pluginVersion",
+    "exportedAt",
+    "exportedBy",
+    "scope",
+    "granularity",
+    "elementCount",
+    "warnings",
+    "elements"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 3,
+      "description": "Envelope schema version. Version 3 marks breaking changes from v2 (optional png2x, strict asset statuses, opaque IDs, bounded stats)."
+    },
+    "batchId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Unique identifier for this export batch (e.g. btc_...)."
+    },
+    "fileKey": {
+      "type": ["string", "null"],
+      "description": "Figma file key if available, null when running in unauthenticated or local context."
+    },
+    "fileKeySource": {
+      "type": "string",
+      "description": "Provenance of fileKey: 'figma.fileKey', 'pasted_url', or 'unknown'."
+    },
+    "fileName": {
+      "type": "string",
+      "description": "Figma file/document name at export time."
+    },
+    "pluginVersion": {
+      "type": "string",
+      "description": "Version of the plugin that produced this envelope."
+    },
+    "exportedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO 8601 UTC timestamp of export initiation."
+    },
+    "exportedBy": {
+      "$ref": "#/$defs/userRef"
+    },
+    "scope": {
+      "type": "object",
+      "required": ["kind", "pageIds", "pageNames"],
+      "properties": {
+        "kind": {
+          "enum": ["selection", "page", "sections", "file"]
+        },
+        "pageIds": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "pageNames": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "granularity": {
+      "enum": ["fine", "balanced", "coarse"]
+    },
+    "elementCount": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "warnings": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/warning" }
+    },
+    "elements": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/element" }
+    },
+    "exportReport": {
+      "type": "object",
+      "description": "Optional selection-level account of all requested sources, failures, and completeness.",
+      "required": ["requestedIds", "failed", "skippedIds", "complete"],
+      "properties": {
+        "requestedIds": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "description": "List of all source node IDs requested for export."
+        },
+        "failed": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "error"],
+            "properties": {
+              "id": { "type": "string", "minLength": 1 },
+              "error": { "type": "string" }
+            }
+          }
+        },
+        "skippedIds": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "complete": {
+          "type": "boolean",
+          "description": "False if any requested source element failed to render or was omitted."
+        }
+      }
+    }
+  },
+  "$defs": {
+    "userRef": {
+      "type": ["object", "null"],
+      "required": ["id", "name", "photoUrl"],
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "photoUrl": { "type": ["string", "null"] }
+      }
+    },
+    "warning": {
+      "type": "object",
+      "required": ["code", "message"],
+      "properties": {
+        "code": { "type": "string" },
+        "message": { "type": "string" }
+      }
+    },
+    "renderInfo": {
+      "type": "object",
+      "required": ["width", "height", "scale"],
+      "properties": {
+        "width": { "type": "integer", "minimum": 1 },
+        "height": { "type": "integer", "minimum": 1 },
+        "scale": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "assetFileInfo": {
+      "type": "object",
+      "required": ["filename", "mime"],
+      "properties": {
+        "filename": { "type": "string", "minLength": 1 },
+        "mime": { "enum": ["image/png", "image/svg+xml"] },
+        "bytes": { "type": "integer", "minimum": 0 },
+        "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "status": { "enum": ["ok", "skipped", "failed"] },
+        "reason": { "type": ["string", "null"] }
+      }
+    },
+    "fontUse": {
+      "type": "object",
+      "required": ["family", "styles", "weights", "uses"],
+      "properties": {
+        "family": { "type": "string" },
+        "styles": {
+          "type": "array",
+          "items": { "type": "string" },
+          "minItems": 1
+        },
+        "weights": {
+          "type": "array",
+          "items": { "type": "integer", "minimum": 1, "maximum": 1000 }
+        },
+        "sizes": {
+          "type": "array",
+          "items": { "type": "number", "minimum": 1 }
+        },
+        "uses": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "paletteStat": {
+      "type": "object",
+      "required": ["hex", "count", "share"],
+      "properties": {
+        "hex": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "count": { "type": "integer", "minimum": 1 },
+        "share": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "element": {
+      "type": "object",
+      "required": [
+        "id",
+        "clientElementId",
+        "name",
+        "elementType",
+        "classification",
+        "categoryTags",
+        "dimensions",
+        "renders",
+        "fonts",
+        "palette",
+        "textContent",
+        "textTruncated",
+        "tokens",
+        "nodeType",
+        "nodePath",
+        "nodePathIds",
+        "deepLink",
+        "pageName",
+        "fileKey",
+        "creator",
+        "exportedAt",
+        "contentHash",
+        "contentHashScope",
+        "assetFiles",
+        "flags",
+        "source",
+        "decision",
+        "boundingBox",
+        "archiveStatus",
+        "warnings"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Figma node ID, opaque non-empty string."
+        },
+        "clientElementId": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[a-zA-Z0-9_]+$",
+          "description": "URL-safe, header-safe identifier with colons eliminated and collisions escaped."
+        },
+        "name": { "type": "string" },
+        "elementType": {
+          "enum": [
+            "icon",
+            "logo",
+            "illustration",
+            "component",
+            "social-post",
+            "image",
+            "frame",
+            "unknown"
+          ]
+        },
+        "classification": {
+          "type": "object",
+          "required": ["reason"],
+          "properties": {
+            "reason": { "type": "string" },
+            "confidence": { "type": "number", "minimum": 0, "maximum": 1 }
+          }
+        },
+        "categoryTags": {
+          "type": "array",
+          "maxItems": 16,
+          "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" }
+        },
+        "dimensions": {
+          "type": "object",
+          "required": ["width", "height", "aspectRatio"],
+          "properties": {
+            "width": { "type": "integer", "minimum": 1 },
+            "height": { "type": "integer", "minimum": 1 },
+            "aspectRatio": { "type": "number", "exclusiveMinimum": 0 }
+          }
+        },
+        "renders": {
+          "type": "object",
+          "required": ["png1x"],
+          "properties": {
+            "png1x": { "$ref": "#/$defs/renderInfo" },
+            "png2x": { "$ref": "#/$defs/renderInfo" },
+            "svg": { "$ref": "#/$defs/renderInfo" }
+          }
+        },
+        "fonts": {
+          "type": "array",
+          "maxItems": 24,
+          "items": { "$ref": "#/$defs/fontUse" }
+        },
+        "palette": {
+          "type": "array",
+          "maxItems": 8,
+          "items": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" }
+        },
+        "paletteStats": {
+          "type": "array",
+          "maxItems": 8,
+          "items": { "$ref": "#/$defs/paletteStat" }
+        },
+        "textContent": { "type": "string", "maxLength": 4000 },
+        "textTruncated": { "type": "boolean" },
+        "tokens": {
+          "type": "object",
+          "required": ["fonts", "fontWeights", "palette", "aggregatedText"],
+          "properties": {
+            "fonts": { "type": "array", "items": { "type": "string" } },
+            "fontWeights": { "type": "array", "items": { "type": "string" } },
+            "palette": { "type": "array", "items": { "type": "string" } },
+            "aggregatedText": { "type": "string" }
+          }
+        },
+        "nodeType": { "type": "string" },
+        "nodePath": {
+          "type": "array",
+          "items": { "type": "string" },
+          "minItems": 1
+        },
+        "nodePathIds": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "component": {
+          "type": ["object", "null"],
+          "required": ["key", "setId", "setName", "variantProperties", "description"],
+          "properties": {
+            "key": { "type": ["string", "null"] },
+            "setId": { "type": ["string", "null"] },
+            "setName": { "type": ["string", "null"] },
+            "variantProperties": { "type": ["object", "null"] },
+            "description": { "type": ["string", "null"] }
+          }
+        },
+        "deepLink": {
+          "type": ["string", "null"],
+          "format": "uri"
+        },
+        "pageName": { "type": "string" },
+        "fileKey": { "type": ["string", "null"] },
+        "creator": {
+          "$ref": "#/$defs/userRef"
+        },
+        "exportedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "contentHash": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}$"
+        },
+        "contentHashScope": {
+          "enum": ["png_1x"]
+        },
+        "assetFiles": {
+          "type": "object",
+          "required": ["png1x"],
+          "properties": {
+            "png1x": { "$ref": "#/$defs/assetFileInfo" },
+            "png2x": { "$ref": "#/$defs/assetFileInfo" },
+            "svg": { "$ref": "#/$defs/assetFileInfo" }
+          }
+        },
+        "flags": {
+          "type": "object",
+          "required": [
+            "hasRaster",
+            "hasEffects",
+            "hasMissingFont",
+            "isMasked",
+            "isTopLevel",
+            "isTransparent",
+            "oversize"
+          ],
+          "properties": {
+            "hasRaster": { "type": "boolean" },
+            "hasEffects": { "type": "boolean" },
+            "hasMissingFont": { "type": "boolean" },
+            "isMasked": { "type": "boolean" },
+            "isTopLevel": { "type": "boolean" },
+            "isTransparent": { "type": "boolean" },
+            "oversize": { "type": "boolean" },
+            "uncertain": { "type": "boolean" },
+            "notes": {
+              "type": "array",
+              "items": { "type": "string" }
+            }
+          },
+          "additionalProperties": true
+        },
+        "source": {
+          "type": "object",
+          "required": ["discoveredBy", "scanRootId", "granularity"],
+          "properties": {
+            "discoveredBy": {
+              "enum": [
+                "user_selection",
+                "section",
+                "component_library",
+                "heuristic",
+                "frame_fallback"
+              ]
+            },
+            "scanRootId": { "type": "string" },
+            "granularity": {
+              "enum": ["fine", "balanced", "coarse"]
+            }
+          }
+        },
+        "decision": {
+          "type": "object",
+          "required": ["boundary", "signals", "reviewRequired"],
+          "properties": {
+            "boundary": {
+              "enum": ["complete_asset", "split", "container", "review"]
+            },
+            "signals": {
+              "type": "array",
+              "items": { "type": "string" }
+            },
+            "reviewRequired": { "type": "boolean" }
+          }
+        },
+        "boundingBox": {
+          "type": "object",
+          "required": ["x", "y", "width", "height"],
+          "properties": {
+            "x": { "type": "number" },
+            "y": { "type": "number" },
+            "width": { "type": "number" },
+            "height": { "type": "number" }
+          }
+        },
+        "archiveStatus": {
+          "enum": ["new", "unchanged", "updated", "unknown"]
+        },
+        "warnings": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/warning" }
+        }
+      }
+    }
+  }
+}
