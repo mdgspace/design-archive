@@ -1,10 +1,3 @@
-// Settings store over figma.clientStorage.
-// All reads/writes degrade gracefully: clientStorage failures fall back to an
-// in-memory copy and never throw into the export loop.
-//
-// NOTE: the API token lives in clientStorage under its own key so it can be
-// cleared independently of the other settings ("Clear token" action).
-
 import type { Settings } from "./types";
 
 const SETTINGS_KEY = "dez.settings.v1";
@@ -21,18 +14,10 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   thumbnails: true,
 });
 
-// In-process fallback when clientStorage is unavailable (e.g. before figma is
-// ready, or in unit tests that run outside Figma).
-const memory: {
-  settings: Settings | null;
-  apiToken: string | null;
-} = {
-  settings: null,
-  apiToken: null,
-};
+let memory: Settings = { ...DEFAULT_SETTINGS };
 
-function cloneDefaults(): Settings {
-  return { ...DEFAULT_SETTINGS };
+function storage() {
+  return typeof figma === "undefined" ? undefined : figma.clientStorage;
 }
 
 function clampConcurrency(value: unknown): number {
@@ -87,90 +72,64 @@ export function mergeSettings(raw: unknown): Settings {
   };
 }
 
+// The separate token key is authoritative, even when an older settings blob
+// contains a token. Keep one in-memory copy for unavailable client storage.
 export async function loadSettings(): Promise<Settings> {
-  if (typeof figma !== "undefined" && figma.clientStorage) {
+  const store = storage();
+  if (store) {
     try {
-      const stored = (await figma.clientStorage.getAsync(SETTINGS_KEY)) as unknown;
-      // Stored settings blob in SETTINGS_KEY must never supply apiToken.
-      // Strip any stale/legacy token from the raw blob before merging.
-      const storedWithoutToken =
-        typeof stored === "object" && stored !== null ? { ...stored, apiToken: "" } : stored;
-      memory.settings = mergeSettings(storedWithoutToken);
-      memory.settings.apiToken = await loadApiToken();
-      // Ensure clientStorage never retains an apiToken in the settings blob
-      await figma.clientStorage.setAsync(SETTINGS_KEY, { ...memory.settings, apiToken: "" });
-      return { ...memory.settings };
+      const stored = await store.getAsync(SETTINGS_KEY);
+      const apiToken = await loadApiToken();
+      memory = { ...mergeSettings(stored), apiToken };
+      if (stored && typeof stored === "object" && "apiToken" in stored && stored.apiToken !== "") {
+        await store.setAsync(SETTINGS_KEY, { ...memory, apiToken: "" });
+      }
     } catch (err) {
-      console.warn("[dez] clientStorage read failed; using in-memory settings", err);
+      console.warn("[dez] settings read or migration failed", err);
     }
   }
-  if (!memory.settings) {
-    memory.settings = cloneDefaults();
-    if (memory.apiToken !== null) {
-      memory.settings.apiToken = memory.apiToken;
-    }
-  } else if (memory.apiToken !== null) {
-    memory.settings.apiToken = memory.apiToken;
-  }
-  return { ...memory.settings };
+  return { ...memory };
 }
 
 export async function saveSettings(settings: Settings): Promise<Settings> {
-  memory.settings = mergeSettings(settings);
-  await saveApiToken(memory.settings.apiToken);
-  if (typeof figma !== "undefined" && figma.clientStorage) {
-    try {
-      await figma.clientStorage.setAsync(SETTINGS_KEY, { ...memory.settings, apiToken: "" });
-    } catch (err) {
-      console.warn("[dez] clientStorage write failed; settings kept in memory", err);
-    }
+  const next = mergeSettings(settings);
+  memory = next;
+  await saveApiToken(next.apiToken);
+  try {
+    await storage()?.setAsync(SETTINGS_KEY, { ...next, apiToken: "" });
+  } catch (err) {
+    console.warn("[dez] settings write failed", err);
   }
-  return { ...memory.settings };
+  return { ...next };
 }
 
 export async function loadApiToken(): Promise<string> {
-  if (typeof figma !== "undefined" && figma.clientStorage) {
+  const store = storage();
+  if (store) {
     try {
-      const token = (await figma.clientStorage.getAsync(TOKEN_KEY)) as unknown;
-      if (typeof token === "string") {
-        memory.apiToken = token;
-        return token;
-      }
-      return "";
+      const token = await store.getAsync(TOKEN_KEY);
+      memory.apiToken = typeof token === "string" ? token : "";
     } catch (err) {
       console.warn("[dez] token read failed", err);
     }
   }
-  return memory.apiToken ?? memory.settings?.apiToken ?? "";
+  return memory.apiToken;
 }
 
 export async function saveApiToken(token: string): Promise<void> {
-  const normalized = typeof token === "string" ? token : "";
-  memory.apiToken = normalized;
-  if (memory.settings) {
-    memory.settings.apiToken = normalized;
-  }
-  if (typeof figma !== "undefined" && figma.clientStorage) {
-    try {
-      await figma.clientStorage.setAsync(TOKEN_KEY, normalized);
-      return;
-    } catch (err) {
-      console.warn("[dez] token write failed", err);
-    }
+  memory.apiToken = typeof token === "string" ? token : "";
+  try {
+    await storage()?.setAsync(TOKEN_KEY, memory.apiToken);
+  } catch (err) {
+    console.warn("[dez] token write failed", err);
   }
 }
 
 export async function clearApiToken(): Promise<void> {
   memory.apiToken = "";
-  if (memory.settings) {
-    memory.settings.apiToken = "";
-  }
-  if (typeof figma !== "undefined" && figma.clientStorage) {
-    try {
-      await figma.clientStorage.deleteAsync(TOKEN_KEY);
-      return;
-    } catch (err) {
-      console.warn("[dez] token clear failed", err);
-    }
+  try {
+    await storage()?.deleteAsync(TOKEN_KEY);
+  } catch (err) {
+    console.warn("[dez] token clear failed", err);
   }
 }

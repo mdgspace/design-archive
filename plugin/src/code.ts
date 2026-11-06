@@ -22,9 +22,7 @@ import {
 import { runScan } from "./scan";
 import {
   DEFAULT_SETTINGS,
-  loadApiToken,
   loadSettings,
-  saveApiToken,
   saveSettings,
 } from "./settings";
 import { analyzeSubtree } from "./stats";
@@ -315,15 +313,6 @@ async function sendInitState(): Promise<void> {
   } catch (err) {
     console.warn("[dez] failed to load settings during init, using defaults:", err);
     activeSettings = { ...DEFAULT_SETTINGS };
-  }
-
-  try {
-    const token = await loadApiToken();
-    if (token) {
-      activeSettings.apiToken = token;
-    }
-  } catch (err) {
-    console.warn("[dez] failed to load api token during init:", err);
   }
 
   try {
@@ -945,10 +934,6 @@ if (typeof figma !== "undefined" && figma.ui) {
         }
         const newSettings = (raw.settings || {}) as Partial<Settings>;
         activeSettings = await saveSettings({ ...activeSettings, ...newSettings });
-        if (typeof newSettings.apiToken === "string") {
-          await saveApiToken(newSettings.apiToken);
-          activeSettings.apiToken = newSettings.apiToken;
-        }
         figma.ui.postMessage({
           type: "SETTINGS_SAVED",
           settings: activeSettings,

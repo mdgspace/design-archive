@@ -10,90 +10,28 @@ import {
   clearApiToken,
 } from "../src/settings";
 
-test("settings accept an empty backend and reject malformed endpoints", () => {
+test("settings reject invalid archive endpoints", () => {
   for (const apiBaseUrl of [
-    "",
-    "https://api.dez.example",
-    "http-not-a-url",
-    "https://user:secret@example.com",
-    "https://example.com/?token=secret",
-    "http://archive.example.org",
+    undefined, null, "", "   ", "http-not-a-url",
+    "https://api.dez.example", "https://API.DEZ.EXAMPLE:8443/v1",
+    "https://api.dez.example.", "  https://api.dez.example/  ",
+    "http://archive.example.org", "http://192.168.1.10:8787",
+    "https://user:secret@example.com", "https://archive.example.org/?token=abc",
+    "https://archive.example.org#section", "https://archive.example.org:0",
+    "https://archive.example.org:65536",
   ]) {
-    assert.equal(mergeSettings({ apiBaseUrl }).apiBaseUrl, "");
-  }
-  assert.equal(
-    mergeSettings({ apiBaseUrl: " https://archive.example.org/ " }).apiBaseUrl,
-    "https://archive.example.org"
-  );
-  assert.equal(mergeSettings({ apiBaseUrl: "http://localhost:8787" }).apiBaseUrl, "http://localhost:8787");
-});
-
-test("placeholder domain rejection catches uppercase, port, and path variants case-insensitively", () => {
-  const rejectedVariants = [
-    "https://api.dez.example",
-    "https://API.DEZ.EXAMPLE",
-    "https://Api.Dez.Example",
-    "https://api.dez.example:443",
-    "https://api.dez.example:8443",
-    "https://API.DEZ.EXAMPLE:8443",
-    "https://api.dez.example/v1",
-    "https://api.dez.example/v1/archive",
-    "https://API.DEZ.EXAMPLE/v1",
-    "https://api.dez.example:443/v1",
-    "http://api.dez.example",
-    "http://api.dez.example:8787",
-    "http://API.DEZ.EXAMPLE:8787/v1",
-    "https://api.dez.example.",
-    "https://api.dez.example/",
-    "  https://api.dez.example/  ",
-    "https://API.DEZ.EXAMPLE:443/",
-  ];
-  for (const url of rejectedVariants) {
-    assert.equal(
-      mergeSettings({ apiBaseUrl: url }).apiBaseUrl,
-      "",
-      `Expected placeholder variant ${url} to be rejected`
-    );
+    assert.equal(mergeSettings({ apiBaseUrl }).apiBaseUrl, "", String(apiBaseUrl));
   }
 });
 
-test("preserves empty offline, accepts valid HTTP loopback, and accepts HTTPS real baseURL", () => {
-  // Empty / offline
-  assert.equal(mergeSettings({ apiBaseUrl: "" }).apiBaseUrl, "");
-  assert.equal(mergeSettings({ apiBaseUrl: "   " }).apiBaseUrl, "");
-  assert.equal(mergeSettings({ apiBaseUrl: null }).apiBaseUrl, "");
-  assert.equal(mergeSettings({ apiBaseUrl: undefined }).apiBaseUrl, "");
-
-  // HTTP loopback
-  assert.equal(mergeSettings({ apiBaseUrl: "http://localhost" }).apiBaseUrl, "http://localhost");
-  assert.equal(mergeSettings({ apiBaseUrl: "http://localhost:8787" }).apiBaseUrl, "http://localhost:8787");
-  assert.equal(mergeSettings({ apiBaseUrl: "http://127.0.0.1" }).apiBaseUrl, "http://127.0.0.1");
-  assert.equal(mergeSettings({ apiBaseUrl: "http://127.0.0.1:8787" }).apiBaseUrl, "http://127.0.0.1:8787");
-  assert.equal(mergeSettings({ apiBaseUrl: "http://[::1]" }).apiBaseUrl, "http://[::1]");
-  assert.equal(mergeSettings({ apiBaseUrl: "http://[::1]:8787" }).apiBaseUrl, "http://[::1]:8787");
-  assert.equal(mergeSettings({ apiBaseUrl: "http://localhost:8787/v1" }).apiBaseUrl, "http://localhost:8787/v1");
-
-  // Non-loopback HTTP rejected
-  assert.equal(mergeSettings({ apiBaseUrl: "http://remote.dez.example.org" }).apiBaseUrl, "");
-  assert.equal(mergeSettings({ apiBaseUrl: "http://192.168.1.10:8787" }).apiBaseUrl, "");
-
-  // HTTPS real baseURL
-  assert.equal(
-    mergeSettings({ apiBaseUrl: "https://archive.corp.com" }).apiBaseUrl,
-    "https://archive.corp.com"
-  );
-  assert.equal(
-    mergeSettings({ apiBaseUrl: "https://archive.corp.com:8443/api/v1/" }).apiBaseUrl,
-    "https://archive.corp.com:8443/api/v1"
-  );
-
-  // Reject credentials, query parameters, fragment, and invalid ports
-  assert.equal(mergeSettings({ apiBaseUrl: "https://user:pass@archive.corp.com" }).apiBaseUrl, "");
-  assert.equal(mergeSettings({ apiBaseUrl: "https://archive.corp.com?token=abc" }).apiBaseUrl, "");
-  assert.equal(mergeSettings({ apiBaseUrl: "https://archive.corp.com#section" }).apiBaseUrl, "");
-  assert.equal(mergeSettings({ apiBaseUrl: "https://archive.corp.com:0" }).apiBaseUrl, "");
-  assert.equal(mergeSettings({ apiBaseUrl: "https://archive.corp.com:65536" }).apiBaseUrl, "");
-  assert.equal(mergeSettings({ apiBaseUrl: "https://archive.corp.com:99999" }).apiBaseUrl, "");
+test("settings accept HTTPS and HTTP loopback endpoints", () => {
+  for (const url of [
+    "https://archive.example.org", "https://archive.example.org:8443/api/v1",
+    "http://localhost", "http://localhost:8787/v1", "http://127.0.0.1",
+    "http://127.0.0.1:8787", "http://[::1]", "http://[::1]:8787",
+  ]) {
+    assert.equal(mergeSettings({ apiBaseUrl: `  ${url}/  ` }).apiBaseUrl, url);
+  }
 });
 
 test("saving settings keeps tokens in their own key; clearing removes in-memory fallback too", async () => {
@@ -101,6 +39,7 @@ test("saving settings keeps tokens in their own key; clearing removes in-memory 
   const runtime = globalThis as unknown as { figma?: unknown };
   const previous = runtime.figma;
   let broken = false;
+  let writes = 0;
   runtime.figma = {
     clientStorage: {
       async getAsync(key: string) {
@@ -108,6 +47,7 @@ test("saving settings keeps tokens in their own key; clearing removes in-memory 
         return data.get(key);
       },
       async setAsync(key: string, value: unknown) {
+        writes++;
         data.set(key, value);
       },
       async deleteAsync(key: string) {
@@ -120,6 +60,7 @@ test("saving settings keeps tokens in their own key; clearing removes in-memory 
     assert.equal((data.get("dez.settings.v1") as { apiToken?: string }).apiToken || "", "");
     assert.equal(await loadApiToken(), "test-token");
     assert.equal((await loadSettings()).apiToken, "test-token");
+    assert.equal(writes, 2, "loading current settings should not rewrite them");
     await clearApiToken();
     broken = true;
     assert.equal(await loadApiToken(), "");
