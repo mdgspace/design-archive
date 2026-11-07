@@ -5,14 +5,12 @@
 // `scan.ts` adapts real Figma nodes into NodeLike and runs the same code that
 // the offline tests exercise.
 //
-// Deviations from the original §3 pseudocode, each deliberate:
-// - Walk uses an explicit parentOf map instead of node.parent (fixtures have no
+// Deliberate deviations from §3 pseudocode:
+// - Walk uses an explicit parentOf map instead of node.parent (fixtures omit
 //   parent links, and casting real nodes keeps structural typing useful).
-// - Plain TEXT atoms are not seeded as standalone elements unless they carry
-//   export settings — text is content, not an asset. (§3.4 lists TEXT as an
-//   atom type; seeding every label produced pure noise in trials.)
-// - User selection resolves to whole elements directly (no explosion) — the
-//   selection is the user's boundary decision already (§3.2 precedence #1).
+// - Plain TEXT atoms are not seeded standalone unless export-marked (text is
+//   content, not an asset).
+// - User selection resolves to whole elements directly (§3.2 precedence #1).
 // - BOOLEAN_OPERATION and mask-bearing containers are atomic (§3.8.3).
 
 import type { Decision, Granularity, NodeLike, Warning } from "./types";
@@ -26,7 +24,7 @@ export type DiscoveredBy =
   | "frame_fallback";
 
 // ---------------------------------------------------------------------------
-// Name vocabularies (§3.3)
+// Name vocabularies & thresholds (§3.3, §3.4)
 // ---------------------------------------------------------------------------
 
 const ATOM_TYPES = new Set([
@@ -44,8 +42,7 @@ const ATOM_TYPES = new Set([
 const ELEMENT_NAME =
   /(^|[\s/_.-])(icon|logo|logotype|wordmark|mark|glyph|illustration|illu|avatar|badge|button|btn|card|panel|modal|dialog|navbar|nav|toolbar|alert|toast|tab|accordion|dropdown|input|checkbox|radio|toggle|slider|table|pagination|tooltip|popover|menu|chip|tag|pill|sticker|emoji|symbol|pattern|graphic|hero|cover|banner|mascot)([\s/_.-]|$)/i;
 
-/** Figma default names. A fragment cluster with a default name has no usable
- *  label, so it goes into the review pass. */
+/** Figma default names. Fragment clusters with default names go to review. */
 const GENERIC_NAME = /^(Group|Frame|Vector|Rectangle|Ellipse|Line|Path|Slice) \d+$/i;
 
 // Names that imply "this node is a layout bucket, not an element".
@@ -57,7 +54,17 @@ export const ARCHIVE_NAME =
   /\b(archive|elements?|assets?|icons?|logos?|illustrations?|components?|library)\b/i;
 
 // Additional corroboration that a node is a catalog of separate items (§3.8.5).
-const COLLECTION_PARENT_NAME = /(^|[\s/_.-])(collections?|sets?|toolbars?|gallery|galleries|grids?|catalogs?)([\s/_.-]|$)/i;
+const COLLECTION_PARENT_NAME =
+  /(^|[\s/_.-])(collections?|sets?|toolbars?|gallery|galleries|grids?|catalogs?)([\s/_.-]|$)/i;
+
+const CATALOG_PLURAL_NAME = /\b(icons|glyphs|assets|logos)\b/i;
+const ARTWORK_NAME = /\b(illustration|mascot|logo|icon|glyph|graphic|artwork|drawing)\b/i;
+
+const GRANULARITY_THRESHOLDS: Record<Granularity, { minSide: number; maxLong: number }> = {
+  fine: { minSide: 8, maxLong: 8192 },
+  balanced: { minSide: 16, maxLong: 4096 },
+  coarse: { minSide: 32, maxLong: 4096 },
+};
 
 // ---------------------------------------------------------------------------
 // Budgets (§3.7)
@@ -74,47 +81,30 @@ export const DEFAULT_BUDGET: ScanBudget = {
 };
 
 // ---------------------------------------------------------------------------
-// Size thresholds (§3.4)
-// ---------------------------------------------------------------------------
-
-function thresholdsFor(granularity: Granularity): { minSide: number; maxLong: number } {
-  switch (granularity) {
-    case "fine":
-      return { minSide: 8, maxLong: 8192 };
-    case "coarse":
-      return { minSide: 32, maxLong: 4096 };
-    default:
-      return { minSide: 16, maxLong: 4096 };
-  }
-}
-
-// ---------------------------------------------------------------------------
 // Node helpers
 // ---------------------------------------------------------------------------
 
-function childrenOf(n: NodeLike): NodeLike[] {
-  return Array.isArray(n.children) ? n.children : [];
-}
+const childrenOf = (n: NodeLike): NodeLike[] => (Array.isArray(n.children) ? n.children : []);
 
-function isExportMarked(n: NodeLike): boolean {
-  return Array.isArray(n.exportSettings) && n.exportSettings.length > 0;
-}
+const isExportMarked = (n: NodeLike): boolean =>
+  Array.isArray(n.exportSettings) && n.exportSettings.length > 0;
 
-function hasMaskedChild(n: NodeLike): boolean {
-  return childrenOf(n).some((c) => c.isMask === true);
-}
+const hasMaskedChild = (n: NodeLike): boolean => childrenOf(n).some((c) => c.isMask === true);
 
-function isAtom(n: NodeLike): boolean {
-  if ((n.type === "COMPONENT" || n.type === "INSTANCE") && childrenOf(n).length === 0) {
-    return true;
-  }
-  return ATOM_TYPES.has(n.type) && childrenOf(n).length === 0;
-}
+const isComponentLike = (n: NodeLike): boolean =>
+  n.type === "COMPONENT" || n.type === "INSTANCE";
 
-/** Visible atomic nodes anywhere in a subtree. Early exit at 2 — callers only
- *  distinguish "2+" from "fewer", and caps the walk for packed boards. */
-function atomCountWithin(n: NodeLike): number {
-  if (isAtom(n)) return 1;
+const isContainerNode = (n: NodeLike): boolean => n.type === "GROUP" || n.type === "FRAME";
+
+const isAtomicBoundary = (n: NodeLike): boolean =>
+  n.type === "BOOLEAN_OPERATION" || hasMaskedChild(n);
+
+const isAtom = (n: NodeLike): boolean =>
+  childrenOf(n).length === 0 && (isComponentLike(n) || ATOM_TYPES.has(n.type));
+
+/** True when a subtree contains at least 2 visible atomic nodes (capped walk). */
+function hasMultipleAtoms(n: NodeLike): boolean {
+  if (isAtom(n)) return false;
   let count = 0;
   const stack: Array<{ node: NodeLike; depth: number }> = [{ node: n, depth: 0 }];
   while (stack.length > 0) {
@@ -122,77 +112,97 @@ function atomCountWithin(n: NodeLike): number {
     for (const child of childrenOf(node)) {
       if (!child.visible) continue;
       if (isAtom(child)) {
-        count += 1;
-        if (count >= 2) return count;
+        if (++count >= 2) return true;
       } else if (depth < 48) {
         stack.push({ node: child, depth: depth + 1 });
       }
     }
   }
-  return count;
+  return false;
+}
+
+function median(values: number[]): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.floor(sorted.length / 2)];
+}
+
+function isArrangedInBands(kids: NodeLike[], axis: "x" | "y", cross: "x" | "y"): boolean {
+  const size = axis === "x" ? "width" : "height";
+  const crossSize = cross === "x" ? "width" : "height";
+  const sorted = [...kids].sort((a, b) => a[cross] - b[cross] || a[axis] - b[axis]);
+
+  const groups: NodeLike[][] = [];
+  for (const k of sorted) {
+    const last = groups[groups.length - 1];
+    if (last && Math.abs(last[0][cross] - k[cross]) <= 2) last.push(k);
+    else groups.push([k]);
+  }
+
+  let priorBandEnd = -Infinity;
+  let repeated = 0;
+  let occupied = 0;
+  for (const group of groups) {
+    if (group[0][cross] < priorBandEnd - 0.5) return false;
+    priorBandEnd = Math.max(...group.map((k) => k[cross] + k[crossSize]));
+    group.sort((a, b) => a[axis] - b[axis]);
+
+    let previousEnd = -Infinity;
+    for (const k of group) {
+      if (k[axis] < previousEnd - 0.5) return false;
+      previousEnd = k[axis] + k[size];
+    }
+    if (group.length >= 2) {
+      repeated++;
+      occupied += group.length;
+    }
+  }
+  return (groups.length === 1 || repeated >= 2) && occupied >= kids.length - 1;
 }
 
 /**
  * A catalog should be split even when its name matches ELEMENT_NAME.
- * Alignment alone is not evidence (§3.8.5): we need corroborating signals —
+ * Alignment alone is not evidence (§3.8.5): we require corroborating signals —
  * repeated child names, similar child dimensions, native auto layout, or a
- * collection-ish parent name.
- * Supports both 1D (rows/cols) and 2D catalogs with conservative evidence.
+ * collection-ish parent name. Supports 1D (rows/cols) and 2D catalogs.
  */
 export function looksLikeCollection(n: NodeLike): boolean {
-  if (n.isMask || hasMaskedChild(n) || ["COMPONENT", "INSTANCE", "BOOLEAN_OPERATION"].includes(n.type)) return false;
-  const kids = childrenOf(n).filter(k => k.visible && Number.isFinite(k.x) && Number.isFinite(k.y) && k.width > 0 && k.height > 0);
+  if (n.isMask || isAtomicBoundary(n) || isComponentLike(n)) return false;
+  const kids = childrenOf(n).filter(
+    (k) => k.visible && Number.isFinite(k.x) && Number.isFinite(k.y) && k.width > 0 && k.height > 0,
+  );
   if (kids.length < 6) return false;
-  const catalogName = COLLECTION_PARENT_NAME.test(n.name) || /\b(icons|glyphs|assets|logos)\b/i.test(n.name);
-  // Layout is supporting evidence, never permission to split explicitly named artwork.
-  if (!catalogName && /\b(illustration|mascot|logo|icon|glyph|graphic|artwork|drawing)\b/i.test(n.name)) return false;
-  const baseName = (name: string) => name.replace(/\d+/g, "").trim();
-  const repeatedNames = kids.every(k => baseName(k.name) === baseName(kids[0].name));
-  const widths = kids.map(k => k.width).sort((a,b) => a-b);
-  const heights = kids.map(k => k.height).sort((a,b) => a-b);
-  const medianWidth = widths[Math.floor(widths.length / 2)];
-  const medianHeight = heights[Math.floor(heights.length / 2)];
-  const uniformCount = kids.filter(k => k.width / medianWidth >= 0.8 && k.width / medianWidth <= 1.25 && k.height / medianHeight >= 0.8 && k.height / medianHeight <= 1.25).length;
-  const similarSizes = uniformCount >= kids.length - 1;
-  if (!(catalogName || (similarSizes && (repeatedNames || (n.layoutMode && n.layoutMode !== "NONE"))))) return false;
 
-  // Sort siblings into rows or columns once. Adjacent intervals establish separation
-  // without an all-pairs overlap test. Cross-axis bands prevent overlapping rows.
-  const arranged = (axis: "x" | "y", cross: "x" | "y"): boolean => {
-    const sorted = [...kids].sort((a,b) => a[cross]-b[cross] || a[axis]-b[axis]);
-    const groups: NodeLike[][] = [];
-    for (const k of sorted) {
-      const last = groups[groups.length - 1];
-      if (last && Math.abs(last[0][cross] - k[cross]) <= 2) last.push(k);
-      else groups.push([k]);
-    }
-    const size = axis === "x" ? "width" : "height";
-    const crossSize = cross === "x" ? "width" : "height";
-    let priorBandEnd = -Infinity;
-    let repeated = 0;
-    let occupied = 0;
-    for (const group of groups) {
-      const bandStart = group[0][cross];
-      if (bandStart < priorBandEnd - 0.5) return false;
-      priorBandEnd = Math.max(...group.map(k => k[cross] + k[crossSize]));
-      group.sort((a,b) => a[axis] - b[axis]);
-      let previousEnd = -Infinity;
-      for (const k of group) {
-        if (k[axis] < previousEnd - 0.5) return false;
-        previousEnd = k[axis] + k[size];
-      }
-      if (group.length >= 2) { repeated++; occupied += group.length; }
-    }
-    return (groups.length === 1 || repeated >= 2) && occupied >= kids.length - 1;
-  };
-  return arranged("x", "y") || arranged("y", "x");
+  const catalogName = COLLECTION_PARENT_NAME.test(n.name) || CATALOG_PLURAL_NAME.test(n.name);
+  // Layout is supporting evidence, never permission to split explicitly named artwork.
+  if (!catalogName && ARTWORK_NAME.test(n.name)) return false;
+
+  const baseName = (name: string) => name.replace(/\d+/g, "").trim();
+  const repeatedNames = kids.every((k) => baseName(k.name) === baseName(kids[0].name));
+  const midW = median(kids.map((k) => k.width));
+  const midH = median(kids.map((k) => k.height));
+  const uniformCount = kids.filter(
+    (k) =>
+      k.width / midW >= 0.8 &&
+      k.width / midW <= 1.25 &&
+      k.height / midH >= 0.8 &&
+      k.height / midH <= 1.25,
+  ).length;
+  const similarSizes = uniformCount >= kids.length - 1;
+  const hasAutoLayout = Boolean(n.layoutMode && n.layoutMode !== "NONE");
+
+  if (!(catalogName || (similarSizes && (repeatedNames || hasAutoLayout)))) return false;
+  return isArrangedInBands(kids, "x", "y") || isArrangedInBands(kids, "y", "x");
 }
 
-// The memo belongs to one scan; WeakMap ownership avoids retaining prior documents.
+// Per-scan memo keyed by state.memo avoids retaining prior documents across scans.
 const collectionMemos = new WeakMap<Map<string, boolean>, WeakMap<NodeLike, boolean>>();
+
 function collectionFor(node: NodeLike, memo: Map<string, boolean>): boolean {
   let cache = collectionMemos.get(memo);
-  if (!cache) { cache = new WeakMap(); collectionMemos.set(memo, cache); }
+  if (!cache) {
+    cache = new WeakMap();
+    collectionMemos.set(memo, cache);
+  }
   const prior = cache.get(node);
   if (prior !== undefined) return prior;
   const result = looksLikeCollection(node);
@@ -200,37 +210,73 @@ function collectionFor(node: NodeLike, memo: Map<string, boolean>): boolean {
   return result;
 }
 
-// Small overlapping drawings can use their existing container as the export target.
-// Never create synthetic source nodes or merge disconnected artwork.
+function boxesOverlap(a: NodeLike, b: NodeLike): boolean {
+  return (
+    Math.min(a.x + a.width, b.x + b.width) > Math.max(a.x, b.x) &&
+    Math.min(a.y + a.height, b.y + b.height) > Math.max(a.y, b.y)
+  );
+}
+
+function boxContains(outer: NodeLike, inner: NodeLike): boolean {
+  return (
+    inner.x >= outer.x &&
+    inner.y >= outer.y &&
+    inner.x + inner.width <= outer.x + outer.width &&
+    inner.y + inner.height <= outer.y + outer.height
+  );
+}
+
+// Small overlapping drawings can use their existing container as the export target
+// without creating synthetic nodes or merging disconnected artwork.
 function isCohesiveDrawing(node: NodeLike): boolean {
-  if (node.type !== "FRAME" && node.type !== "GROUP") return false;
-  const kids = childrenOf(node).filter(k => k.visible);
-  if (kids.length < 2 || kids.length > 32 || kids.some(isExportMarked)) return false;
+  if (!isContainerNode(node)) return false;
+  const kids = childrenOf(node).filter((k) => k.visible);
+  if (kids.length < 2 || kids.length > 32) return false;
+
   const inspect = [...kids];
-  let inspected = 0;
+  let queued = inspect.length;
   while (inspect.length) {
     const child = inspect.pop()!;
-    if (++inspected > 128 || child.type === "COMPONENT" || child.type === "INSTANCE" ||
-        child.type === "COMPONENT_SET" || child.isMask || isExportMarked(child)) return false;
+    if (
+      isComponentLike(child) ||
+      child.type === "COMPONENT_SET" ||
+      child.isMask ||
+      isExportMarked(child)
+    ) {
+      return false;
+    }
     const descendants = childrenOf(child);
-    if (descendants.length + inspect.length + inspected > 128) return false;
+    queued += descendants.length;
+    if (queued > 128) return false;
     inspect.push(...descendants);
   }
-  const vectors = kids.every(k => k.type === "VECTOR" || k.type === "BOOLEAN_OPERATION" || k.type === "GROUP");
-  const overlays = kids.some(k => k.type === "TEXT") && kids.every(k => k.type === "TEXT" || k.type === "RECTANGLE");
+
+  const vectors = kids.every(
+    (k) => k.type === "VECTOR" || k.type === "BOOLEAN_OPERATION" || k.type === "GROUP",
+  );
+  const overlays =
+    kids.some((k) => k.type === "TEXT") &&
+    kids.every((k) => k.type === "TEXT" || k.type === "RECTANGLE");
   if (!vectors && !overlays) return false;
-  const touches = (a: NodeLike, b: NodeLike) =>
-    Math.min(a.x + a.width, b.x + b.width) > Math.max(a.x, b.x) &&
-    Math.min(a.y + a.height, b.y + b.height) > Math.max(a.y, b.y);
-  if (overlays && !kids.filter(k => k.type === "TEXT").every(text =>
-    kids.some(k => k.type === "RECTANGLE" && text.x >= k.x && text.y >= k.y &&
-      text.x + text.width <= k.x + k.width && text.y + text.height <= k.y + k.height))) return false;
+
+  if (
+    overlays &&
+    !kids
+      .filter((k) => k.type === "TEXT")
+      .every((text) => kids.some((k) => k.type === "RECTANGLE" && boxContains(k, text)))
+  ) {
+    return false;
+  }
+
   const reached = new Set([kids[0]]);
   const pending = [kids[0]];
   while (pending.length) {
     const current = pending.pop()!;
     for (const child of kids) {
-      if (!reached.has(child) && touches(current, child)) { reached.add(child); pending.push(child); }
+      if (!reached.has(child) && boxesOverlap(current, child)) {
+        reached.add(child);
+        pending.push(child);
+      }
     }
   }
   return reached.size === kids.length;
@@ -245,7 +291,7 @@ function signalsFor(n: NodeLike): string[] {
   if (isExportMarked(n)) signals.push("exportSettings");
   const nameMatch = n.name.match(ELEMENT_NAME);
   if (nameMatch) signals.push(`name_match:${nameMatch[2].toLowerCase()}`);
-  if (n.type === "COMPONENT" || n.type === "INSTANCE") signals.push(n.type.toLowerCase());
+  if (isComponentLike(n)) signals.push(n.type.toLowerCase());
   if (n.devStatus?.type === "READY_FOR_DEV") signals.push("ready_for_dev");
   return signals;
 }
@@ -261,15 +307,11 @@ export function isUnit(n: NodeLike, memo: Map<string, boolean>): boolean {
 
   let value = false;
   if (n.visible && n.width >= 2 && n.height >= 2) {
-    if (n.type === "COMPONENT" || n.type === "INSTANCE") {
+    if (isComponentLike(n) || isAtom(n) || isAtomicBoundary(n)) {
       value = true;
-    } else if (isExportMarked(n) && !collectionFor(n, memo)) {
+    } else if ((isExportMarked(n) || ELEMENT_NAME.test(n.name)) && !collectionFor(n, memo)) {
       value = true;
-    } else if (ELEMENT_NAME.test(n.name) && !collectionFor(n, memo)) {
-      value = true;
-    } else if (isAtom(n) || hasMaskedChild(n) || n.type === "BOOLEAN_OPERATION") {
-      value = true;
-    } else if ((n.type === "GROUP" || n.type === "FRAME") && childrenOf(n).length === 1) {
+    } else if (isContainerNode(n) && childrenOf(n).length === 1) {
       value = isUnit(childrenOf(n)[0], memo);
     }
   }
@@ -280,32 +322,35 @@ export function isUnit(n: NodeLike, memo: Map<string, boolean>): boolean {
 /** Highest semantic ancestor below the scan root (§3.4). */
 function unitRoot(
   start: NodeLike,
+  startDepth: number,
   scanRootId: string,
   parentOf: Map<string, NodeLike>,
   memo: Map<string, boolean>,
-): NodeLike {
+): { node: NodeLike; depth: number } {
+  // Mask groups and BOOLEAN_OPERATION nodes are hard atomic boundaries (§3.8.3).
+  if (isAtomicBoundary(start)) return { node: start, depth: startDepth };
+
   let cur = start;
+  let depth = startDepth;
   for (;;) {
-    // Atomic boundary rule (§3.8.3): Mask groups and BOOLEAN_OPERATION nodes
-    // are hard atomic boundaries — unitRoot must not climb out into outer wrappers.
-    if (hasMaskedChild(cur) || cur.type === "BOOLEAN_OPERATION") break;
     const parent = parentOf.get(cur.id);
     if (!parent || parent.id === scanRootId) break;
     if (parent.type === "PAGE" || parent.type === "SECTION" || parent.type === "COMPONENT_SET") break;
     if (!isUnit(parent, memo)) break;
     if (CONTAINER_NAME.test(parent.name) && !ELEMENT_NAME.test(parent.name)) break;
-    if (hasMaskedChild(parent) || parent.type === "BOOLEAN_OPERATION") break;
+    if (isAtomicBoundary(parent)) break;
     if (collectionFor(parent, memo)) break;
     cur = parent;
+    depth--;
   }
-  return cur;
+  return { node: cur, depth };
 }
 
 // ---------------------------------------------------------------------------
-// Traversal
+// Traversal & budget
 // ---------------------------------------------------------------------------
 
-interface Seed {
+interface Candidate {
   node: NodeLike;
   by: DiscoveredBy;
   signals: string[];
@@ -316,8 +361,7 @@ interface Seed {
 
 interface TraverseCtx {
   granularity: Granularity;
-  /** Composite rescue pass: no fallback, no TEXT atoms, no descending into
-   *  already-seeded named units except export/component ones. */
+  /** Composite rescue pass: skip TEXT atoms. */
   compositePass: boolean;
   budget: ScanBudget;
   state: ScanState;
@@ -346,60 +390,60 @@ export function createScanState(): ScanState {
   };
 }
 
-/** Calculate exact tree depth of a node relative to scanRoot. */
-function depthOf(node: NodeLike, scanRootId: string, parentOf: Map<string, NodeLike>): number {
-  let depth = 0;
-  let cur: NodeLike | undefined = node;
-  while (cur && cur.id !== scanRootId) {
-    depth++;
-    cur = parentOf.get(cur.id);
-  }
-  return depth;
+function recordInstanceUsage(state: ScanState, node: NodeLike): void {
+  if (!node.mainComponentId) return;
+  const id = node.mainComponentId;
+  state.instanceUsages.set(id, (state.instanceUsages.get(id) ?? 0) + 1);
+}
+
+function warnTruncated(state: ScanState, code: Warning["code"], message: string): void {
+  if (state.truncated) return;
+  state.truncated = true;
+  state.warnings.push({ code, message });
 }
 
 function visitBudget(ctx: TraverseCtx, n: NodeLike): boolean {
   ctx.state.nodesVisited++;
   if (ctx.state.nodesVisited > ctx.budget.maxNodes) {
-    if (!ctx.state.truncated) {
-      ctx.state.truncated = true;
-      ctx.state.warnings.push({
-        code: "scan_truncated",
-        message: `Node budget (${ctx.budget.maxNodes}) exhausted at "${n.name}". Results may be partial.`,
-      });
-    }
+    warnTruncated(
+      ctx.state,
+      "scan_truncated",
+      `Node budget (${ctx.budget.maxNodes}) exhausted at "${n.name}". Results may be partial.`,
+    );
     return false;
   }
   return true;
 }
 
-function collectSeeds(
-  scanRoot: NodeLike,
-  scanRootId: string,
-  ctx: TraverseCtx,
-): { seeds: Seed[] } {
-  const seeds: Seed[] = [];
-  const seedIds = new Set<string>();
+function collectSeeds(scanRoot: NodeLike, scanRootId: string, ctx: TraverseCtx): Candidate[] {
+  const seeds: Candidate[] = [];
+  const carrierSeedIds = new Set<string>();
   const stack: Array<{ node: NodeLike; depth: number }> = [{ node: scanRoot, depth: 0 }];
+
+  const addSeed = (
+    node: NodeLike,
+    by: DiscoveredBy,
+    extraSignals: string[],
+    depth: number,
+    review?: boolean,
+  ) => {
+    seeds.push({ node, by, signals: [...signalsFor(node), ...extraSignals], depth, review });
+  };
 
   while (stack.length > 0) {
     const { node, depth } = stack.pop()!;
     if (!visitBudget(ctx, node)) break;
     if (node !== scanRoot && !node.visible) continue;
 
-    // Distinct designs first: NO deduping instances by main component.
-    // Preserve source nodes including overrides.
+    // Distinct designs first: preserve all instances including overrides.
     if (node.type === "INSTANCE") {
-      if (node.mainComponentId) {
-        const id = node.mainComponentId;
-        const uses = (ctx.state.instanceUsages.get(id) ?? 0) + 1;
-        ctx.state.instanceUsages.set(id, uses);
-      }
-      seeds.push({ node, by: "heuristic", signals: [...signalsFor(node), "instance"], depth });
+      recordInstanceUsage(ctx.state, node);
+      addSeed(node, "heuristic", ["instance"], depth);
       continue;
     }
 
     if (node.type === "COMPONENT") {
-      seeds.push({ node, by: "component_library", signals: [...signalsFor(node), "component"], depth });
+      addSeed(node, "component_library", ["component"], depth);
       continue;
     }
 
@@ -408,12 +452,7 @@ function collectSeeds(
       for (const variant of childrenOf(node)) {
         if (!variant.visible) continue;
         ctx.state.parentOf.set(variant.id, node);
-        seeds.push({
-          node: variant,
-          by: "component_library",
-          signals: [...signalsFor(variant), "component_variant"],
-          depth: depth + 1,
-        });
+        addSeed(variant, "component_library", ["component_variant"], depth + 1);
       }
       continue;
     }
@@ -421,63 +460,50 @@ function collectSeeds(
     if (node.type === "TEXT" && (!isExportMarked(node) || ctx.compositePass)) continue;
 
     if (isCohesiveDrawing(node)) {
-      seeds.push({ node, by: "heuristic", signals: [...signalsFor(node), "fragment_cluster", "overlapping_composite"], depth, review: GENERIC_NAME.test(node.name) || !childrenOf(node).every(isAtom) });
+      const review = GENERIC_NAME.test(node.name) || !childrenOf(node).every(isAtom);
+      addSeed(node, "heuristic", ["fragment_cluster", "overlapping_composite"], depth, review);
       continue;
     }
 
     if (isAtom(node)) {
-      if (node.type === "TEXT") continue;
-      // Fragment cluster guard: loose shape paths inside a generic wrapper
-      // group are scraps of one drawing (real-file evidence: pasted SVG/logo
-      // art under "Group N"). The nearest owning container becomes the
-      // element instead of exploding it into paths. Aligned catalogs
-      // (looksLikeCollection) still split. Atoms directly under a scan root
-      // stay individual — asset boards like Frame 2 hold one whole PNG per
-      // child, and collapsing one board's assets while splitting another's
-      // paths needs evidence neither board provides.
+      // Loose shape paths inside a wrapper container collapse to the carrier unless
+      // it is an aligned catalog or the atom sits directly under the scan root.
       const carrier = ctx.state.parentOf.get(node.id);
       if (
         carrier &&
         carrier.id !== scanRootId &&
         !collectionFor(carrier, ctx.state.memo) &&
-        atomCountWithin(carrier) >= 2
+        hasMultipleAtoms(carrier)
       ) {
-        if (!seedIds.has(carrier.id)) {
-          seedIds.add(carrier.id);
-          const carrierDepth = depthOf(carrier, scanRootId, ctx.state.parentOf);
-          seeds.push({
-            node: carrier,
-            by: "heuristic",
-            signals: [...signalsFor(carrier), "fragment_cluster"],
-            depth: carrierDepth,
-            review: GENERIC_NAME.test(carrier.name),
-          });
+        if (!carrierSeedIds.has(carrier.id)) {
+          carrierSeedIds.add(carrier.id);
+          addSeed(
+            carrier,
+            "heuristic",
+            ["fragment_cluster"],
+            depth - 1,
+            GENERIC_NAME.test(carrier.name),
+          );
         }
         continue;
       }
-      seedIds.add(node.id);
-      seeds.push({
-        node,
-        by: "heuristic",
-        signals: [...signalsFor(node), "atom"],
-        depth: depthOf(node, scanRootId, ctx.state.parentOf),
-      });
+      addSeed(node, "heuristic", ["atom"], depth);
       continue;
     }
 
     // Mask locks and boolean ops render as one shape — atomic (§3.8.3).
-    if (node.type === "BOOLEAN_OPERATION" || hasMaskedChild(node)) {
-      seeds.push({ node, by: "heuristic", signals: [...signalsFor(node), "mask_locked"], depth });
+    if (isAtomicBoundary(node)) {
+      addSeed(node, "heuristic", ["mask_locked"], depth);
       continue;
     }
 
     if (isExportMarked(node) && !collectionFor(node, ctx.state.memo)) {
-      seeds.push({ node, by: "heuristic", signals: [...signalsFor(node), "exportSettings"], depth });
+      addSeed(node, "heuristic", ["exportSettings"], depth);
       continue;
     }
 
     if (node !== scanRoot && ELEMENT_NAME.test(node.name) && !collectionFor(node, ctx.state.memo)) {
-      seeds.push({ node, by: "heuristic", signals: [...signalsFor(node), "named_unit"], depth });
+      addSeed(node, "heuristic", ["named_unit"], depth);
       continue;
     }
 
@@ -489,20 +515,12 @@ function collectSeeds(
     }
   }
 
-  return { seeds };
+  return seeds;
 }
 
 // ---------------------------------------------------------------------------
 // Boundary ownership (§3.4 dropNested, §3.8 review bucket)
 // ---------------------------------------------------------------------------
-
-interface Candidate {
-  node: NodeLike;
-  by: DiscoveredBy;
-  signals: string[];
-  depth: number;
-  review?: boolean;
-}
 
 function isAncestor(a: Candidate, b: Candidate, parentOf: Map<string, NodeLike>): boolean {
   let cur: NodeLike | undefined = b.node;
@@ -517,14 +535,16 @@ function countComponentDescendants(n: NodeLike): number {
   let count = 0;
   for (const child of childrenOf(n)) {
     if (!child.visible) continue;
-    if (child.type === "COMPONENT" || child.type === "INSTANCE") count++;
+    if (isComponentLike(child)) count++;
     count += countComponentDescendants(child);
   }
   return count;
 }
 
 function dropNested(candidates: Candidate[], parentOf: Map<string, NodeLike>): Candidate[] {
-  const sorted = [...candidates].sort((a, b) => a.depth - b.depth || a.node.id.localeCompare(b.node.id));
+  const sorted = [...candidates].sort(
+    (a, b) => a.depth - b.depth || a.node.id.localeCompare(b.node.id),
+  );
   const kept: Candidate[] = [];
 
   for (const cand of sorted) {
@@ -534,20 +554,18 @@ function dropNested(candidates: Candidate[], parentOf: Map<string, NodeLike>): C
       continue;
     }
     // Components/instances are atomic: inner candidates are duplicates.
-    if (ancestor.node.type === "COMPONENT" || ancestor.node.type === "INSTANCE") continue;
+    if (isComponentLike(ancestor.node)) continue;
 
     // A generic wrapper holding several components gives way to the components.
     if (
-      (cand.node.type === "COMPONENT" || cand.node.type === "INSTANCE") &&
-      (ancestor.node.type === "GROUP" || ancestor.node.type === "FRAME") &&
+      isComponentLike(cand.node) &&
+      isContainerNode(ancestor.node) &&
       !ELEMENT_NAME.test(ancestor.node.name) &&
       countComponentDescendants(ancestor.node) >= 2
     ) {
       kept.splice(kept.indexOf(ancestor), 1);
       kept.push(cand);
-      continue;
     }
-    // Outermost element wins (§3.4 rule 2).
   }
   return kept;
 }
@@ -587,9 +605,8 @@ function elementFrom(
   cand: Candidate,
   rootName: string,
   scanRootId: string,
-  extraSignals: string[],
+  extraSignals: string[] = [],
   boundary: Decision["boundary"] = "complete_asset",
-  reviewRequired = false,
 ): DiscoveredElement {
   return {
     node: cand.node,
@@ -600,7 +617,7 @@ function elementFrom(
     decision: {
       boundary,
       signals: [...cand.signals, ...extraSignals],
-      reviewRequired,
+      reviewRequired: cand.review ?? boundary === "review",
     },
     boundingBox: {
       x: Math.round(cand.node.x),
@@ -611,172 +628,95 @@ function elementFrom(
   };
 }
 
+function resolveCandidates(scanRoot: NodeLike, ctx: TraverseCtx): Candidate[] {
+  const { memo, parentOf } = ctx.state;
+  const deduped = new Map<string, Candidate>();
+  for (const seed of collectSeeds(scanRoot, scanRoot.id, ctx)) {
+    const root = unitRoot(seed.node, seed.depth, scanRoot.id, parentOf, memo);
+    if (!deduped.has(root.node.id)) {
+      deduped.set(root.node.id, { ...seed, node: root.node, depth: root.depth });
+    }
+  }
+  return dropNested([...deduped.values()], parentOf);
+}
+
 export function resolveElements(
   scanRoot: NodeLike,
   parentType: string | undefined,
   options: ResolveCtx,
 ): DiscoveredElement[] {
-  const memo = options.state.memo;
-  const parentOf = options.state.parentOf;
-  const out: DiscoveredElement[] = [];
-
   const rootName = scanRoot.name;
   if (isCohesiveDrawing(scanRoot)) {
-    return [elementFrom({ node: scanRoot, by: "heuristic", signals: ["overlapping_composite"], depth: 0, review: true }, rootName, scanRoot.id, [], "complete_asset", true)];
+    return [
+      elementFrom(
+        { node: scanRoot, by: "heuristic", signals: ["overlapping_composite"], depth: 0, review: true },
+        rootName,
+        scanRoot.id,
+      ),
+    ];
   }
+
   // Whole-frame deliverables are archived with their children unpicked (§3.4).
   if (isSocialPost(scanRoot, parentType)) {
-    out.push(
+    const out = [
       elementFrom(
         { node: scanRoot, by: "frame_fallback", signals: signalsFor(scanRoot), depth: 0 },
         rootName,
         scanRoot.id,
         ["social_post_whole"],
         "review",
-        true,
       ),
-    );
+    ];
     if (options.deepScanComposites) {
-      // Pass 2: rescue unique artwork inside the composite, skipping
-      // text atoms (§3.8.6).
-      const innerSeeds = collectSeeds(
-        scanRoot,
-        scanRoot.id,
-        { ...options, compositePass: true },
-      ).seeds;
-      const innerCandidates = innerSeeds.map((s) => {
-        const rootNode = unitRoot(s.node, scanRoot.id, parentOf, memo);
-        return {
-          node: rootNode,
-          by: s.by,
-          signals: s.signals,
-          depth: depthOf(rootNode, scanRoot.id, parentOf),
-          review: s.review,
-        };
-      });
-      for (const cand of dropNested(innerCandidates, parentOf)) {
-        out.push(elementFrom(cand, rootName, scanRoot.id, ["inside_composite"], "complete_asset", cand.review ?? false));
+      // Pass 2: rescue unique artwork inside the composite, skipping text atoms (§3.8.6).
+      for (const cand of resolveCandidates(scanRoot, { ...options, compositePass: true })) {
+        out.push(elementFrom(cand, rootName, scanRoot.id, ["inside_composite"]));
       }
     }
     return out;
   }
 
-  const { seeds } = collectSeeds(scanRoot, scanRoot.id, options);
-  const candidates = seeds.map((s) => {
-    const rootNode = unitRoot(s.node, scanRoot.id, parentOf, memo);
-    return {
-      node: rootNode,
-      by: s.by,
-      signals: s.signals,
-      depth: depthOf(rootNode, scanRoot.id, parentOf),
-      review: s.review,
-    };
-  });
-
-  const deduped = new Map<string, Candidate>();
-  for (const c of candidates) if (!deduped.has(c.node.id)) deduped.set(c.node.id, c);
-
-  const { minSide, maxLong } = thresholdsFor(options.granularity);
-  const passed: Candidate[] = [];
-  for (const cand of dropNested([...deduped.values()], parentOf)) {
-    const n = cand.node;
-    const long = Math.max(n.width, n.height);
-    if (Math.min(n.width, n.height) < minSide && long <= maxLong) continue;
-    if (long > maxLong) cand.signals = [...cand.signals, "oversize"];
-    passed.push(cand);
+  const { minSide, maxLong } = GRANULARITY_THRESHOLDS[options.granularity] ?? GRANULARITY_THRESHOLDS.balanced;
+  const passed: DiscoveredElement[] = [];
+  for (const cand of resolveCandidates(scanRoot, options)) {
+    const long = Math.max(cand.node.width, cand.node.height);
+    if (Math.min(cand.node.width, cand.node.height) < minSide && long <= maxLong) continue;
+    const extraSignals = [
+      ...(long > maxLong ? ["oversize"] : []),
+      ...(options.discoveredBy ? [`discoveredBy:${options.discoveredBy}`] : []),
+    ];
+    const el = elementFrom(cand, rootName, scanRoot.id, extraSignals);
+    if (options.discoveredBy) el.discoveredBy = options.discoveredBy;
+    passed.push(el);
   }
 
-  if (passed.length > 0) {
-    for (const cand of passed) {
-      const el = elementFrom(cand, rootName, scanRoot.id, [], "complete_asset", cand.review ?? false);
-      if (options.discoveredBy) {
-        el.discoveredBy = options.discoveredBy;
-        el.decision.signals.push(`discoveredBy:${options.discoveredBy}`);
-      }
-      out.push(el);
-    }
-    return out;
-  }
+  if (passed.length > 0) return passed;
 
-  // Nothing survived the filters — archive the whole root rather than
-  // silently returning zero (§3.4).
+  // Nothing survived the filters — archive the whole root rather than silently returning zero (§3.4).
   const rootLong = Math.max(scanRoot.width, scanRoot.height);
-  const rootSignals = [
-    ...signalsFor(scanRoot),
-    "no_children_survived",
-    ...(rootLong > thresholdsFor(options.granularity).maxLong ? ["oversize"] : []),
-  ];
-  out.push(
+  return [
     elementFrom(
       {
         node: scanRoot,
         by: "frame_fallback",
-        signals: rootSignals,
+        signals: [
+          ...signalsFor(scanRoot),
+          "no_children_survived",
+          ...(rootLong > maxLong ? ["oversize"] : []),
+        ],
         depth: 0,
       },
       rootName,
       scanRoot.id,
       [],
       "review",
-      true,
     ),
-  );
-  return out;
+  ];
 }
-
-// Resolution context shape shared by scanNodes.
 
 // ---------------------------------------------------------------------------
 // Public entry points
 // ---------------------------------------------------------------------------
-
-export function resolveSelection(
-  selected: NodeLike[],
-  granularity: Granularity,
-): ScanResult {
-  const state: ScanState = createScanState();
-  const elements: DiscoveredElement[] = [];
-  const seenIds = new Set<string>();
-
-  // Explicit selection always whole including overlapping selection sources
-  // and duplicates sources unique by ID only.
-  for (const node of selected) {
-    if (!node.visible) continue;
-    if (seenIds.has(node.id)) continue;
-    seenIds.add(node.id);
-    state.nodesVisited++;
-    if (node.type === "INSTANCE" && node.mainComponentId) {
-      const uses = (state.instanceUsages.get(node.mainComponentId) ?? 0) + 1;
-      state.instanceUsages.set(node.mainComponentId, uses);
-    }
-    const signals = [...signalsFor(node), "user_selection"];
-    elements.push({
-      node,
-      discoveredBy: "user_selection",
-      rootName: node.name,
-      scanRootId: node.id,
-      depth: 0,
-      decision: { boundary: "complete_asset", signals, reviewRequired: false },
-      boundingBox: {
-        x: Math.round(node.x),
-        y: Math.round(node.y),
-        width: Math.round(node.width),
-        height: Math.round(node.height),
-      },
-    });
-  }
-
-  state.elementsCount = elements.length;
-
-  return {
-    elements,
-    warnings: state.warnings,
-    nodesVisited: state.nodesVisited,
-    truncated: state.truncated,
-    instanceUsages: Object.fromEntries(state.instanceUsages),
-    structureSamples: ["(selection: each node archived whole)"],
-  };
-}
 
 export interface ScanResult {
   elements: DiscoveredElement[];
@@ -790,9 +730,50 @@ export interface ScanResult {
   structureSamples: string[];
 }
 
-/** Describe a scan root's first level: how many children, what types, named
- *  samples with sizes. Used to answer "where do the loose vectors actually
- *  sit?" when a scan looks wrong. */
+function buildScanResult(
+  elements: DiscoveredElement[],
+  state: ScanState,
+  structureSamples: string[],
+): ScanResult {
+  return {
+    elements,
+    warnings: state.warnings,
+    nodesVisited: state.nodesVisited,
+    truncated: state.truncated,
+    instanceUsages: Object.fromEntries(state.instanceUsages),
+    structureSamples,
+  };
+}
+
+export function resolveSelection(
+  selected: NodeLike[],
+  granularity: Granularity,
+): ScanResult {
+  void granularity;
+  const state = createScanState();
+  const elements: DiscoveredElement[] = [];
+  const seenIds = new Set<string>();
+
+  // Explicit selection stays whole even for overlapping nodes; dedupe by ID only.
+  for (const node of selected) {
+    if (!node.visible || seenIds.has(node.id)) continue;
+    seenIds.add(node.id);
+    state.nodesVisited++;
+    if (node.type === "INSTANCE") recordInstanceUsage(state, node);
+    elements.push(
+      elementFrom(
+        { node, by: "user_selection", signals: [...signalsFor(node), "user_selection"], depth: 0 },
+        node.name,
+        node.id,
+      ),
+    );
+  }
+
+  state.elementsCount = elements.length;
+  return buildScanResult(elements, state, ["(selection: each node archived whole)"]);
+}
+
+/** Describe a scan root's first level: child count, type tally, and named samples. */
 function describeRootStructure(root: NodeLike): string {
   const kids = childrenOf(root).filter((k) => k.visible);
   if (kids.length === 0) return `${root.name}: (no visible first-level children)`;
@@ -816,7 +797,7 @@ export function scanNodes(
   children: NodeLike[],
   options: ScanOptions,
 ): ScanResult {
-  const state: ScanState = options.state ?? createScanState();
+  const state = options.state ?? createScanState();
   const ctx: ResolveCtx = {
     granularity: options.granularity,
     compositePass: false,
@@ -830,46 +811,36 @@ export function scanNodes(
 
   for (const child of children) {
     if (state.truncated || state.elementsCount >= ctx.budget.maxElements) {
-      if (!state.truncated) {
-        state.truncated = true;
-        state.warnings.push({
-          code: "element_budget_reached",
-          message: `Element budget (${ctx.budget.maxElements}) reached; remaining roots skipped.`,
-        });
-      }
+      warnTruncated(
+        state,
+        "element_budget_reached",
+        `Element budget (${ctx.budget.maxElements}) reached; remaining roots skipped.`,
+      );
       break;
     }
     if (!child.visible) continue;
 
-    // Handle sections (archive-named or nested)
     if (child.type === "SECTION") {
-      const named = ARCHIVE_NAME.test(child.name);
-      const subDiscoveredBy = options.discoveredBy ?? (named ? "section" : undefined);
-      const subChildren = childrenOf(child).filter((c) => c.visible);
-      const subResult = scanNodes(child, "SECTION", subChildren, {
-        ...options,
-        state,
-        discoveredBy: subDiscoveredBy,
-      });
+      const subDiscoveredBy =
+        options.discoveredBy ?? (ARCHIVE_NAME.test(child.name) ? "section" : undefined);
+      const subResult = scanNodes(
+        child,
+        "SECTION",
+        childrenOf(child).filter((c) => c.visible),
+        { ...options, state, discoveredBy: subDiscoveredBy },
+      );
       elements.push(...subResult.elements);
       structureSamples.push(...subResult.structureSamples);
       continue;
     }
 
-    const resolved = resolveElements(child, parentType, { ...ctx });
+    const resolved = resolveElements(child, parentType, ctx);
     state.elementsCount += resolved.length;
     elements.push(...resolved);
     structureSamples.push(describeRootStructure(child));
   }
 
-  return {
-    elements,
-    warnings: state.warnings,
-    nodesVisited: state.nodesVisited,
-    truncated: state.truncated,
-    instanceUsages: Object.fromEntries(state.instanceUsages),
-    structureSamples,
-  };
+  return buildScanResult(elements, state, structureSamples);
 }
 
 export function scanPage(page: NodeLike, options: ScanOptions): ScanResult {
