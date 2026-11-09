@@ -5,6 +5,7 @@
 // page loading) and delegates all boundary decisions to the pure `discovery.ts`.
 
 import {
+  ARCHIVE_NAME,
   resolveSelection,
   scanNodes,
   createScanState,
@@ -14,7 +15,6 @@ import {
   type ScanState,
   type DiscoveredElement,
 } from "./discovery";
-import { ARCHIVE_NAME } from "./discovery";
 import type { Granularity, NodeLike, ScopeKind } from "./types";
 
 const adaptedNodes = new WeakSet<object>();
@@ -157,16 +157,6 @@ async function ensurePageLoaded(page: PageNode): Promise<void> {
   }
 }
 
-function scanOptions(granularity: Granularity, scope: ScopeKind, budget: ScanBudget) {
-  return {
-    granularity,
-    budget,
-    // Rescue unique artwork inside composites unless the user hand-picked
-    // roots (their intent is already explicit).
-    deepScanComposites: scope !== "selection",
-  };
-}
-
 async function withScanPerformance<T>(fn: () => Promise<T> | T): Promise<T> {
   if (typeof figma === "undefined") {
     return fn();
@@ -188,7 +178,6 @@ export async function runScan(
 ): Promise<ScanResult> {
   return withScanPerformance(async () => {
     const budget = customBudget ?? DEFAULT_BUDGET;
-    const opts = scanOptions(granularity, scope, budget);
     const sharedState = createScanState();
     const cache = new WeakMap<object, NodeLike>();
 
@@ -208,82 +197,41 @@ export async function runScan(
       return resolveSelection(adaptedSelection, granularity);
     }
 
-    if (scope === "page") {
-      await ensurePageLoaded(figma.currentPage);
-      const adaptedPage = await adaptNode(figma.currentPage, cache, budget, sharedState);
-      return scanNodes(adaptedPage, "PAGE", adaptedPage.children ?? [], {
-        ...opts,
-        state: sharedState,
-      });
+    const currentPage = figma.currentPage;
+    const sectionsOnly = scope === "sections";
+    let roots: readonly (PageNode | SectionNode)[];
+    if (sectionsOnly) {
+      await ensurePageLoaded(currentPage);
+      const sections = currentPage.children.filter(
+        (node): node is SectionNode =>
+          node.type === "SECTION" && node.visible && ARCHIVE_NAME.test(node.name),
+      );
+      const pages = figma.root.children.filter(
+        (page) => page.id !== currentPage.id && ARCHIVE_NAME.test(page.name),
+      );
+      roots = [...sections, ...pages];
+    } else {
+      roots = scope === "page" ? [currentPage] : figma.root.children;
     }
 
-    if (scope === "file") {
-      const totalElements: DiscoveredElement[] = [];
-      const totalStructureSamples: string[] = [];
-
-      for (const figmaPage of figma.root.children) {
-        if (sharedState.truncated || sharedState.elementsCount >= budget.maxElements) {
-          break;
-        }
-        await ensurePageLoaded(figmaPage);
-        const adaptedPage = await adaptNode(figmaPage, cache, budget, sharedState);
-        const per = scanNodes(adaptedPage, "PAGE", adaptedPage.children ?? [], {
-          ...opts,
-          state: sharedState,
-        });
-        totalElements.push(...per.elements);
-        totalStructureSamples.push(...per.structureSamples);
-      }
-
-      return {
-        elements: totalElements,
-        warnings: sharedState.warnings,
-        nodesVisited: sharedState.nodesVisited,
-        truncated: sharedState.truncated,
-        instanceUsages: Object.fromEntries(sharedState.instanceUsages),
-        structureSamples: totalStructureSamples,
-      };
-    }
-
-    // scope === "sections": archive-named sections (current page) and pages.
-    await ensurePageLoaded(figma.currentPage);
     const resultElements: DiscoveredElement[] = [];
     const resultStructureSamples: string[] = [];
-
-    const pageChildren = (figma.currentPage as any).children ?? [];
-    const namedSectionNodes = pageChildren.filter(
-      (c: any) => c.visible && c.type === "SECTION" && ARCHIVE_NAME.test(c.name),
-    );
-
-    for (const section of namedSectionNodes) {
-      if (sharedState.truncated || sharedState.elementsCount >= budget.maxElements) break;
-      const adaptedSection = await adaptNode(section, cache, budget, sharedState);
-      const per = scanNodes(adaptedSection, "SECTION", adaptedSection.children ?? [], {
-        ...opts,
+    for (const root of roots) {
+      if (scope !== "page" && (sharedState.truncated || sharedState.elementsCount >= budget.maxElements)) break;
+      if (root.type === "PAGE") await ensurePageLoaded(root);
+      const adapted = await adaptNode(root, cache, budget, sharedState);
+      const result = scanNodes(adapted, root.type, adapted.children ?? [], {
+        granularity,
+        budget,
+        deepScanComposites: true,
         state: sharedState,
-        discoveredBy: "section",
+        discoveredBy: sectionsOnly ? "section" : undefined,
       });
-      resultElements.push(...per.elements);
-      resultStructureSamples.push(...per.structureSamples);
+      resultElements.push(...result.elements);
+      resultStructureSamples.push(...result.structureSamples);
     }
 
-    const namedPages = figma.root.children.filter(
-      (p) => ARCHIVE_NAME.test(p.name) && p.id !== figma.currentPage.id,
-    );
-    for (const figmaPage of namedPages) {
-      if (sharedState.truncated || sharedState.elementsCount >= budget.maxElements) break;
-      await ensurePageLoaded(figmaPage);
-      const adaptedPage = await adaptNode(figmaPage, cache, budget, sharedState);
-      const per = scanNodes(adaptedPage, "PAGE", adaptedPage.children ?? [], {
-        ...opts,
-        state: sharedState,
-        discoveredBy: "section",
-      });
-      resultElements.push(...per.elements);
-      resultStructureSamples.push(...per.structureSamples);
-    }
-
-    if (resultElements.length === 0 && !sharedState.truncated) {
+    if (sectionsOnly && resultElements.length === 0 && !sharedState.truncated) {
       sharedState.warnings.push({
         code: "no_archive_sections",
         message:
