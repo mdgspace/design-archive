@@ -304,6 +304,7 @@ function errorMessage(body: unknown, fallback: string): string {
 }
 
 interface RequestOptions {
+  cancellation?: Cancellation;
   method: "GET" | "POST";
   path: string;
   body?: string | Uint8Array;
@@ -365,6 +366,29 @@ export class DezApiClient {
     }
   }
 
+  private resolveSignal(options?: Cancellation): AbortSignal | undefined {
+    const callSignal = options?.signal;
+    if (this.signal && callSignal) {
+      const anyFn = typeof AbortSignal !== "undefined"
+        ? (AbortSignal as { any?: (signals: AbortSignal[]) => AbortSignal }).any
+        : undefined;
+      return typeof anyFn === "function" ? anyFn([this.signal, callSignal]) : callSignal;
+    }
+    return callSignal ?? this.signal;
+  }
+
+  private isCancellationError(err: unknown, options?: Cancellation): boolean {
+    if (this.cancelled(options)) return true;
+    const details = err as { name?: string } | null;
+    if (details?.name === "AbortError") return true;
+    return isApiError(err) && err.code === "CLIENT_ERROR" && err.message.includes("cancelled");
+  }
+
+  private isFatalUploadError(err: unknown, options?: Cancellation): boolean {
+    if (this.isCancellationError(err, options)) return true;
+    return isApiError(err) && (err.status === 401 || err.code === "UPLOAD_401");
+  }
+
   private async request<T>(options: RequestOptions): Promise<{ status: number; body: T }> {
     const { method, path, body, contentType, idempotencyKey, conflict, binary } = options;
     const url = this.apiRoot + path;
@@ -373,13 +397,14 @@ export class DezApiClient {
     if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
 
     for (let attempt = 0; attempt <= this.maxRetries; attempt++) {
-      this.assertNotCancelled("Request was cancelled");
+      this.assertNotCancelled("Request was cancelled", options.cancellation);
       const deadline = Date.now() + this.timeoutMs;
       const remaining = () => Math.max(1, deadline - Date.now());
       const init: RequestInit = { method, headers, credentials: "omit" };
       if (body !== undefined) init.body = body as BodyInit;
       // Figma has no AbortSignal. Only include one when the caller supplies it.
-      if (this.signal) init.signal = this.signal;
+      const signal = this.resolveSignal(options.cancellation);
+      if (signal) init.signal = signal;
 
       let response: Response | undefined;
       let status = 0;
@@ -410,6 +435,7 @@ export class DezApiClient {
         }
       }
 
+      this.assertNotCancelled("Request was cancelled", options.cancellation);
       let retryReason: DezApiError | string;
       let delayMs = this.retryDelaysMs[attempt] ?? 8000;
       if (failure) {
@@ -477,9 +503,9 @@ export class DezApiClient {
     });
   }
 
-  private async post<T>(path: string, body?: string, idempotencyKey?: string): Promise<T> {
+  private async post<T>(path: string, body?: string, idempotencyKey?: string, cancellation?: Cancellation): Promise<T> {
     const response = await this.request<T>({
-      method: "POST", path, body, idempotencyKey, contentType: body === undefined ? undefined : JSON_TYPE,
+      method: "POST", path, body, idempotencyKey, cancellation, contentType: body === undefined ? undefined : JSON_TYPE,
     });
     return response.body;
   }
@@ -557,7 +583,7 @@ export class DezApiClient {
     return this.post(BATCHES_PATH, JSON.stringify(payload), clientBatchId);
   }
 
-  async postElement(batchId: string, element: ElementV3): Promise<PostElementResponse> {
+  async postElement(batchId: string, element: ElementV3, cancellation?: Cancellation): Promise<PostElementResponse> {
     const path = elementsPath(batchId);
     let body = JSON.stringify(element);
     let bytes = stringToUtf8Bytes(body);
@@ -580,7 +606,7 @@ export class DezApiClient {
 
     const idempotencyKey = `element:${batchId}:${element.clientElementId}:${contentHash(bytes)}`;
     const response = await this.request<PostElementResponse>({
-      method: "POST", path, contentType: JSON_TYPE, body, idempotencyKey, conflict: "element",
+      method: "POST", path, contentType: JSON_TYPE, body, idempotencyKey, conflict: "element", cancellation,
     });
     if (response.status === 409 || response.body?.existing) {
       const uid = response.body?.elementUid;
@@ -600,6 +626,7 @@ export class DezApiClient {
     bytes: Uint8Array,
     options?: UploadAssetOptions
   ): Promise<UploadAssetResponse> {
+    this.assertNotCancelled("Upload was cancelled", options);
     const svg = kind === "svg";
     const allowSvgSkip = options?.allowSvgSkip ?? true;
     const sha256 = sha256Key(options?.contentHash ?? contentHash(bytes));
@@ -625,6 +652,7 @@ export class DezApiClient {
         idempotencyKey: sha256,
         body: bytes,
         conflict: "asset",
+        cancellation: options,
       });
       if (response.status === 409) return { ...defaults, deduped: true, status: "ok" };
       return {
@@ -639,9 +667,9 @@ export class DezApiClient {
     }
   }
 
-  async commitElement(batchId: string, clientElementId: string): Promise<CommitElementResponse> {
+  async commitElement(batchId: string, clientElementId: string, cancellation?: Cancellation): Promise<CommitElementResponse> {
     const idempotencyKey = `commit:${batchId}:${clientElementId}`;
-    return this.post(`${elementPath(batchId, clientElementId)}/commit`, undefined, idempotencyKey);
+    return this.post(`${elementPath(batchId, clientElementId)}/commit`, undefined, idempotencyKey, cancellation);
   }
 
   async completeBatch(batchId: string, report: CompleteBatchRequest): Promise<CompleteBatchResponse> {
@@ -694,7 +722,7 @@ export class DezApiClient {
       }
     }
 
-    ({ elementUid } = await this.postElement(batchId, element));
+    ({ elementUid } = await this.postElement(batchId, element, options));
     this.assertNotCancelled("Upload was cancelled after metadata upload", options);
 
     for (const kind of Object.keys(assets) as AssetKind[]) {
@@ -705,7 +733,7 @@ export class DezApiClient {
       try {
         assetResults[kind] = await this.uploadAsset(batchId, clientElementId, kind, bytes, options);
       } catch (err) {
-        if (isApiError(err) && (err.status === 401 || err.code === "UPLOAD_401")) throw err;
+        if (this.isFatalUploadError(err, options)) throw err;
         return partial((err as Error | null)?.message || `Failed to upload asset ${kind}`);
       }
     }
@@ -713,15 +741,16 @@ export class DezApiClient {
     if (assetResults.svg?.status === "skipped" && element.assetFiles?.svg) {
       const { svg, ...assetFiles } = element.assetFiles;
       try {
-        await this.postElement(batchId, { ...element, assetFiles });
+        await this.postElement(batchId, { ...element, assetFiles }, options);
       } catch (err) {
+        if (this.isFatalUploadError(err, options)) throw err;
         const reason = (err as Error | null)?.message || String(err);
         return partial(`SVG asset was skipped but metadata reconciliation failed: ${reason}`);
       }
     }
 
     this.assertNotCancelled("Upload was cancelled before commit", options);
-    const { archiveStatus } = await this.commitElement(batchId, clientElementId);
+    const { archiveStatus } = await this.commitElement(batchId, clientElementId, options);
     return { clientElementId, elementUid, archiveStatus, assetResults, partial: false };
   }
 }

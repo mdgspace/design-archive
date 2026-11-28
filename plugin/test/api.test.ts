@@ -1045,3 +1045,15 @@ test("mutating requests send stable Idempotency-Key scoped to operation, batch, 
   await client.completeBatch("btc_xyz", { uploaded: ["13:16"], failed: [] });
   assert.match(capturedKeys["completeBatch"] || "", /^complete:btc_xyz:sha256:[a-f0-9]{64}$/);
 });
+
+test("cancelling a pending asset stops retries and the element commit", async () => {
+  const controller = new AbortController();
+  const { client, calls, element, assets } = uploadFixture({ png1x: Uint8Array.of(1) }, (operation) => {
+    if (operation === "asset:png1x") {
+      controller.abort();
+      return jsonResponse({}, 503);
+    }
+  });
+  await assert.rejects(client.uploadElement("batch", element, assets, { signal: controller.signal }), /cancelled/i);
+  assert.deepEqual(calls, ["postElement", "asset:png1x"]);
+});
