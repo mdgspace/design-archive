@@ -419,3 +419,30 @@ test("Retry after a failed new batch uses the active selection instead of the pr
   await harness.sendToUi({type:'ERROR',scope:'export',message:'Retry rejected',retryable:false});
   assert.equal(await harness.evalInUi('appState.isExporting'), false);
 });
+
+test("Background scan errors preserve an export and terminal errors disable retry", async () => {
+  await bootUi(harness);
+  await harness.sendToUi({ type: "SCAN_RESULT", elements: [scannedElement("active")], warnings: [], truncated: false });
+  await harness.clickInUi("#bundleBtn");
+  await harness.sendToUi({ type: "ERROR", scope: "scan", message: "Lookup failed", retryable: false });
+  assert.equal(await harness.evalInUi("appState.isExporting"), true);
+  await harness.sendToUi({ type: "ERROR", scope: "export", message: "Retry rejected", retryable: false });
+  assert.equal(await harness.evalInUi("appState.isExporting"), false);
+  assert.equal(await harness.evalInUi("document.getElementById('retryFailedLink').getBoundingClientRect().width"), 0);
+});
+
+test("Batch completion ignores deselected failures and reports failures without status messages", async () => {
+  await bootUi(harness);
+  await harness.evalInUi(`
+    appState.elements = [{id:'old'}, {id:'active'}];
+    appState.statusMap = {old:'failed', active:'rendered'};
+    appState.lastExportRequestedIds = ['active'];
+    appState.lastBatchSummary = {failed:7, skipped:2};
+  `);
+  assert.deepEqual(await harness.evalInUi("snapshotCounts({elements:[{}], exportReport:{requestedIds:['active'], failed:[], skippedIds:[]}})"),
+    {rendered:1, requested:1, failed:0, skipped:0});
+  await harness.sendToUi({type:"BATCH_DONE", uploaded:1, failed:0, skipped:0, localOnly:true, exportedCount:1});
+  assert.equal(await harness.evalInUi("document.getElementById('errorBanner').style.display"), "none");
+  await harness.sendToUi({type:"BATCH_DONE", uploaded:0, failed:1, skipped:0, localOnly:true, exportedCount:0});
+  assert.match(await harness.evalInUi("document.getElementById('errorMessage').textContent"), /1 element.*failed/);
+});

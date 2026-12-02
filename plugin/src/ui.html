@@ -935,7 +935,7 @@
     }
 
     window.addEventListener("message", (event) => {
-      const msg = event.data.pluginMessage;
+      const msg = event.data?.pluginMessage;
       if (!msg || typeof msg !== "object") return;
 
       switch (msg.type) {
@@ -985,6 +985,8 @@
       appState.fileName = msg.fileName;
       appState.user = msg.user;
       appState.settings = { ...appState.settings, ...msg.settings };
+      appState.currentGranularity = appState.settings.granularity || "balanced";
+      byId("granularitySelect").value = appState.currentGranularity;
       appState.capabilities = msg.capabilities;
 
       if (msg.pluginVersion || msg.version) {
@@ -1059,6 +1061,8 @@
       appState.statusMap[msg.id] = msg.status;
       if (msg.error) {
         appState.errorMap[msg.id] = msg.error;
+      } else {
+        delete appState.errorMap[msg.id];
       }
       if (msg.status === "uploaded") {
         const el = appState.elements.find(e => e.id === msg.id);
@@ -1108,8 +1112,15 @@
 
       if (!isPackagingZip) resetCancelButton(false);
 
-      const failedCount = appState.elements.filter(el => appState.statusMap[el.id] === "failed").length;
-      const partialCount = appState.elements.filter(el => appState.statusMap[el.id] === "partial").length;
+      const active = appState.lastExportRequestedIds;
+      const statuses = appState.elements
+        .filter(el => !active?.length || active.includes(el.id))
+        .map(el => appState.statusMap[el.id]);
+      const partialCount = statuses.filter(status => status === "partial").length;
+      const failedCount = Math.max(
+        statuses.filter(status => status === "failed").length,
+        (msg.failed || 0) - partialCount,
+      );
 
       let stageMsg = "";
       if (msg.localOnly) {
@@ -1186,20 +1197,17 @@
 
     function snapshotCounts(envelope) {
       const rendered = envelope?.elements?.length || 0;
-      const requested = envelope?.exportReport?.requestedIds?.length ||
-        appState.lastExportRequestedIds?.length ||
-        (rendered + (appState.lastBatchSummary?.failed || 0));
-      return { rendered, requested };
+      const report = envelope?.exportReport;
+      const summary = appState.lastBatchSummary;
+      const requested = report?.requestedIds?.length ??
+        (appState.lastExportRequestedIds?.length || rendered + (summary?.failed || 0));
+      const failed = report?.failed?.length ?? summary?.failed ?? Math.max(0, requested - rendered);
+      const skipped = report?.skippedIds?.length ?? summary?.skipped ?? 0;
+      return { rendered, requested, failed, skipped };
     }
 
     function updatePartialStatusUi(envelope) {
-      const { rendered, requested } = snapshotCounts(envelope);
-      const failed = envelope?.exportReport?.failed?.length ||
-        appState.lastBatchSummary?.failed ||
-        Math.max(0, requested - rendered);
-      const skipped = envelope?.exportReport?.skippedIds?.length ||
-        appState.lastBatchSummary?.skipped || 0;
-
+      const { rendered, requested, failed, skipped } = snapshotCounts(envelope);
       byId("errorBanner").style.display = "flex";
       const detail = `Export incomplete: ${rendered} of ${requested} elements rendered (${failed} failed${skipped ? `, ${skipped} skipped` : ""}). Auto-download paused. Retry failed elements or download partial snapshot via menu.`;
       byId("errorMessage").textContent = detail;
@@ -1209,6 +1217,7 @@
     }
 
     function updateRetryLinkUi(hasSkipped) {
+      byId("retryFailedLink").style.display = "";
       byId("retryFailedLink").textContent = hasSkipped ? "Retry failed/skipped" : "Retry failed";
     }
 
@@ -1229,10 +1238,11 @@
       byId("errorMessage").textContent = `[${msg.scope}] ${msg.message}`;
 
       // Global ERROR from background scans shouldn't cancel unrelated packaging in progress
-      if (isPackagingZip && msg.scope === "scan") {
+      if (msg.scope === "scan") {
         return;
       }
 
+      byId("retryFailedLink").style.display = msg.retryable === false ? "none" : "";
       appState.isExporting = false;
       appState.pendingZipDownload = false;
       updateExportControls();
@@ -1687,7 +1697,7 @@
         let timer = null;
 
         function onMessage(event) {
-          const msg = event.data.pluginMessage;
+          const msg = event.data?.pluginMessage;
           if (!msg || typeof msg !== "object") return;
           if (msg.type === "ASSET" && msg.id === id && msg.kind === kind) {
             window.removeEventListener("message", onMessage);
@@ -1956,64 +1966,19 @@
       };
       zip.addFile("manifest.json", JSON.stringify(manifest, null, 2));
 
-      // 3. README.txt
-      const dateStr = new Date().toISOString();
-      const totalReq = envelope.exportReport?.requestedIds?.length || appState.lastExportRequestedIds?.length || elements.length;
-      const failedNum = envelope.exportReport?.failed?.length || appState.lastBatchSummary?.failed || 0;
-      const skippedNum = envelope.exportReport?.skippedIds?.length || appState.lastBatchSummary?.skipped || 0;
-
-      let partialNotice = "";
-      if (isExplicitPartial) {
-        partialNotice = [
-          "==========================================================================",
-          "*** WARNING: PARTIAL EXPORT BUNDLE (INCOMPLETE SOURCE SELECTION) ***",
-          "==========================================================================",
-          "This archive is an explicit partial snapshot of an incomplete export run.",
-          `Rendered elements:       ${elements.length} of ${totalReq} requested.`,
-          `Failed/missing elements: ${failedNum}.`,
-          `Skipped elements:        ${skippedNum}.`,
-          "To obtain a complete archive, retry failed elements or re-export.",
-          "==========================================================================",
-          "",
-        ].join("\n");
-      }
-
+      const { requested: totalReq, failed: failedNum, skipped } = snapshotCounts(envelope);
       const readmeText = [
-        partialNotice,
-        "dez-Archive Multimodal Export Bundle (v2)",
-        "========================================",
+        isExplicitPartial
+          ? `PARTIAL EXPORT: ${elements.length} of ${totalReq} rendered, ${failedNum} failed, ${skipped} skipped. Retry to complete the export.`
+          : "dez-Archive export",
+        `Document: ${envelope.fileName || "Untitled"}`,
+        `Batch: ${envelope.batchId || "unknown"}`,
+        `Exported: ${envelope.exportedAt || new Date().toISOString()}`,
         "",
-        `Document:     ${envelope.fileName || "Untitled"}`,
-        `File Key:     ${envelope.fileKey || "none (offline / sandbox)"}`,
-        `Batch ID:     ${envelope.batchId || "unknown"}`,
-        `Exported At:  ${envelope.exportedAt || dateStr}`,
-        `Exporter:     ${envelope.exportedBy ? envelope.exportedBy.name : "Anonymous"}`,
-        `Elements:     ${elements.length}`,
-        `Unique Assets: ${assetCatalog.length}`,
-        `Scope:        ${envelope.scope ? envelope.scope.kind : "unknown"}`,
-        "",
-        "CONTENTS:",
-        "---------",
-        "- metadata.json : Canonical dez-Archive v2 metadata envelope containing full",
-        "                  schema, classification, typography, color palettes, and tokens.",
-        "- manifest.json : Complete asset catalog mapping physical asset files to source elements.",
-        "- assets/       : Rendered high-fidelity visual assets in PNG (1x, 2x) and SVG.",
-        "",
-        "IMPORTANT NOTICES & CLEAR LIMITATIONS:",
-        "--------------------------------------",
-        "1. LOCAL OFFLINE EXPORT: This bundle was created directly on your local device.",
-        "   Assets and metadata in this archive have NOT been uploaded to a remote server.",
-        "2. EXACT BYTE DEDUPLICATION: Multiple source elements sharing identical rendered bytes",
-        "   (same SHA-256 + MIME) share stored asset files in assets/ while preserving all",
-        "   distinct source records in metadata.json.",
-        "3. SVG FIDELITY: SVG vector assets are exported where technically viable. Elements",
-        "   with raster fills, complex blur effects, or exceeding 1MB are skipped to avoid",
-        "   renderer corruption, with high-res PNG 2x provided as reliable fallback.",
-        "4. RESOLUTION CLAMP: PNG 2x renders are clamped to a max dimension of 4096px per",
-        "   Figma engine memory constraints.",
-        "5. DEEP LINKS: Figma node deep links require a valid fileKey to open on web/desktop.",
-        ""
-      ].filter(Boolean).join("\n");
+        "metadata.json contains each source element and its Figma references.",
+        "manifest.json lists the asset files, including any skipped or failed exports.",
+        "Identical renders share a file in assets/ and retain separate source records.",
+      ].join("\n");
       zip.addFile("README.txt", readmeText);
 
       const blob = zip.toBlob();
