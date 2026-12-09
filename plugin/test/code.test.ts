@@ -770,6 +770,10 @@ test("Regression 4: Fatal 401 skips completeBatch and retains render snapshot in
     (m) => m.type === "ERROR" && (m as any).scope === "upload" && (m as any).retryable === false
   );
   assert.ok(err401);
+  const terminalIndex = ctx.messages.indexOf(err401);
+  const completionIndex = ctx.messages.findIndex(message => message.type === "BATCH_DONE");
+  assert.ok(completionIndex >= 0 && terminalIndex > completionIndex,
+    "Fatal guidance must follow batch completion so Retry stays hidden");
 
   // completeBatch must NOT have been called on invalid client!
   assert.equal(completeBatchCalled, false, "Must not call completeBatch after fatal 401");

@@ -761,14 +761,6 @@ async function handleExport(
       element.warnings.push({ code: `upload_${state}`, message });
       fail(id, message, state);
       if (authError || /401|unauthorized/i.test(message)) {
-        if (!unauthorized) {
-          post({
-            type: "ERROR",
-            scope: "upload",
-            message: "API token rejected (401). Aborting remaining elements.",
-            retryable: false,
-          });
-        }
         unauthorized = true;
         cancelRequested = true;
       }
@@ -879,6 +871,14 @@ async function handleExport(
       exportReport,
     } satisfies MainMessage & { exportReport: typeof exportReport };
     post(batchDone);
+    if (unauthorized) {
+      post({
+        type: "ERROR",
+        scope: "upload",
+        message: "API token rejected (401). Check Settings before retrying.",
+        retryable: false,
+      });
+    }
 
     const payload = {
       batchId,
