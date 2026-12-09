@@ -646,6 +646,7 @@ export function resolveElements(
   options: ResolveCtx,
 ): DiscoveredElement[] {
   const rootName = scanRoot.name;
+  if (scanRoot.type === "TEXT" && !isExportMarked(scanRoot)) return [];
   if (isCohesiveDrawing(scanRoot)) {
     return [
       elementFrom(
@@ -670,6 +671,7 @@ export function resolveElements(
     if (options.deepScanComposites) {
       // Pass 2: rescue unique artwork inside the composite, skipping text atoms (§3.8.6).
       for (const cand of resolveCandidates(scanRoot, { ...options, compositePass: true })) {
+        if (cand.node.id === scanRoot.id) continue;
         out.push(elementFrom(cand, rootName, scanRoot.id, ["inside_composite"]));
       }
     }
@@ -835,8 +837,13 @@ export function scanNodes(
     }
 
     const resolved = resolveElements(child, parentType, ctx);
-    state.elementsCount += resolved.length;
-    elements.push(...resolved);
+    const remaining = Math.max(0, ctx.budget.maxElements - state.elementsCount);
+    const accepted = resolved.slice(0, remaining);
+    state.elementsCount += accepted.length;
+    elements.push(...accepted);
+    if (accepted.length < resolved.length) {
+      warnTruncated(state, "element_budget_reached", `Element budget (${ctx.budget.maxElements}) reached; remaining candidates skipped.`);
+    }
     structureSamples.push(describeRootStructure(child));
   }
 

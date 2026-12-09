@@ -474,3 +474,32 @@ test("overlap detection keeps separate artwork and explicit child boundaries", (
   shapes.forEach((n) => { n.exportSettings = [{ format: "PNG" }]; });
   assert.deepEqual(ids(scanPage(page, { granularity: "balanced" }).elements), shapes.map((n) => n.id).sort());
 });
+
+test("social rescue emits export-marked roots once", () => {
+  const post = mkNode("post", "FRAME", {
+    name: "Social post", width: 1080, height: 1080,
+    exportSettings: [{ format: "PNG" }],
+    children: [mkNode("logo", "VECTOR", { name: "Logo" })],
+  });
+  const result = scanPage(mkPage([post]), { granularity: "balanced" });
+  assert.equal(result.elements.filter((e) => e.node.id === post.id).length, 1);
+});
+
+test("top-level prose requires explicit selection or export settings", () => {
+  const text = mkNode("notes", "TEXT", { name: "Notes about the logo" });
+  assert.deepEqual(ids(scanPage(mkPage([text]), { granularity: "balanced" }).elements), []);
+  assert.deepEqual(ids(resolveSelection([text], "balanced").elements), [text.id]);
+  text.exportSettings = [{ format: "PNG" }];
+  assert.deepEqual(ids(scanPage(mkPage([text]), { granularity: "balanced" }).elements), [text.id]);
+});
+
+test("element budget caps candidates within one root", () => {
+  const components = Array.from({ length: 12 }, (_, i) =>
+    mkNode(`component-${i}`, "COMPONENT", { x: i * 110 }));
+  const result = scanPage(mkPage([mkArtboard(components)]), {
+    granularity: "balanced", budget: { maxNodes: 100, maxElements: 2 },
+  });
+  assert.equal(result.elements.length, 2);
+  assert.equal(result.truncated, true);
+  assert.ok(result.warnings.some((w) => w.code === "element_budget_reached"));
+});
