@@ -18,6 +18,7 @@ import {
 import type { Granularity, NodeLike, ScopeKind } from "./types";
 
 const adaptedNodes = new WeakSet<object>();
+const adaptationProgress = new WeakMap<object, { visited: number; truncated: boolean }>();
 
 /**
  * Asynchronously adapts a real Figma SceneNode (or tree of nodes) into a
@@ -45,17 +46,12 @@ export async function adaptNode(
     return cache.get(node as object)!;
   }
 
-  if (state && budget) {
-    if (state.truncated || state.nodesVisited >= budget.maxNodes) {
-      if (!state.truncated) {
-        state.truncated = true;
-        state.warnings.push({
-          code: "scan_truncated",
-          message: `Node budget (${budget.maxNodes}) exhausted during adaptation. Results may be partial.`,
-        });
-      }
-    }
+  let progress = adaptationProgress.get(cache);
+  if (!progress) {
+    progress = { visited: 0, truncated: false };
+    adaptationProgress.set(cache, progress);
   }
+  progress.visited++;
 
   let resolvedMainComponentId: string | null | undefined = undefined;
   let resolvedMainComponent: unknown = undefined;
@@ -83,6 +79,7 @@ export async function adaptNode(
 
   adaptedNodes.add(proxy);
   cache.set(node as object, proxy as NodeLike);
+  if (rawNode.visible === false) return proxy as NodeLike;
 
   // Resolve mainComponentId and mainComponent based on node type
   if (rawNode.type === "INSTANCE") {
@@ -123,13 +120,22 @@ export async function adaptNode(
   // Under dynamic-page and discovery rules, INSTANCE nodes are atomic:
   // never descend into instances.
   if (rawNode.type !== "INSTANCE" && Array.isArray(rawNode.children)) {
-    // If budget limit already reached, stop prewalking children
-    if (!state || !budget || (!state.truncated && state.nodesVisited < budget.maxNodes)) {
-      adaptedChildren = await Promise.all(
-        rawNode.children.map((child: any) => adaptNode(child, cache, budget, state)),
-      );
-    } else {
-      adaptedChildren = [];
+    adaptedChildren = [];
+    // Yield before recursion so deeply nested documents cannot exhaust the JS stack.
+    await Promise.resolve();
+    for (const child of rawNode.children) {
+      if (child.visible === false) continue;
+      if (budget && progress.visited >= budget.maxNodes && !cache.has(child)) {
+        if (!progress.truncated) {
+          progress.truncated = true;
+          state?.warnings.push({
+            code: "scan_truncated",
+            message: `Node budget (${budget.maxNodes}) exhausted during adaptation. Results may be partial.`,
+          });
+        }
+        break;
+      }
+      adaptedChildren.push(await adaptNode(child, cache, budget, state));
     }
   }
 
@@ -141,7 +147,9 @@ export async function adaptNodes(
   nodes: readonly (NodeLike | SceneNode)[],
   cache = new WeakMap<object, NodeLike>(),
 ): Promise<NodeLike[]> {
-  return Promise.all(nodes.map((n) => adaptNode(n, cache)));
+  const adapted: NodeLike[] = [];
+  for (const node of nodes) adapted.push(await adaptNode(node, cache));
+  return adapted;
 }
 
 async function ensurePageLoaded(page: PageNode): Promise<void> {
@@ -229,6 +237,8 @@ export async function runScan(
       });
       resultElements.push(...result.elements);
       resultStructureSamples.push(...result.structureSamples);
+      // Discover already adapted nodes before stopping the remaining roots.
+      if (adaptationProgress.get(cache)?.truncated) sharedState.truncated = true;
     }
 
     if (sectionsOnly && resultElements.length === 0 && !sharedState.truncated) {

@@ -629,3 +629,36 @@ test("runScan (file): shares global budget across pages and halts when budget is
   // Page 2 should not have been loaded because page 1 exhausted the shared budget
   assert.equal(page2.loaded, false, "page2 must not be loaded after shared budget exhaustion");
 });
+
+test("runScan bounds adaptation and returns discovered partial results", async (t) => {
+  let lookups = 0;
+  const children = Array.from({ length: 100 }, (_, i) => {
+    const instance = new MockInstanceNode({
+      id: `bounded-${i}`, name: `Button ${i}`, mainComponent: null,
+    });
+    instance.getMainComponentAsync = async () => { lookups++; return null; };
+    return instance;
+  });
+  const page = new MockPageNode({ id: "bounded-page", name: "Page", children });
+  installFigma(t, page);
+  const result = await runScan("page", "balanced", { maxNodes: 3, maxElements: 20 });
+  assert.ok(lookups <= 3, `expected bounded lookups, received ${lookups}`);
+  assert.ok(result.elements.length > 0, "already adapted assets remain discoverable");
+  assert.equal(result.truncated, true);
+  assert.ok(result.warnings.some((w) => w.code === "scan_truncated"));
+});
+
+test("runScan skips adapting hidden subtrees", async (t) => {
+  let lookups = 0;
+  const hiddenInstance = new MockInstanceNode({ id: "hidden-instance", name: "Button", mainComponent: null });
+  hiddenInstance.getMainComponentAsync = async () => { lookups++; return null; };
+  const hidden = new MockFigmaNode({
+    id: "hidden", name: "Hidden", type: "FRAME", visible: false, children: [hiddenInstance],
+  });
+  const visible = new MockComponentNode({ id: "visible", name: "Button" });
+  const page = new MockPageNode({ id: "hidden-page", name: "Page", children: [hidden, visible] });
+  installFigma(t, page);
+  const result = await runScan("page", "balanced");
+  assert.equal(lookups, 0);
+  assert.deepEqual(result.elements.map((e) => e.node.id), [visible.id]);
+});
