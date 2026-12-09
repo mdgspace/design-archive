@@ -737,7 +737,9 @@ async function handleExport(
       let message: string;
       let authError = false;
       try {
-        const result = await api.uploadElement(batchId, element, assets);
+        const result = await api.uploadElement(batchId, element, assets, {
+          isCancelled: () => cancelRequested,
+        });
         if (!result.partial) {
           uploaded.push(id);
           element.archiveStatus = result.archiveStatus;

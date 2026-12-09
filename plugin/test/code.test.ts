@@ -1222,3 +1222,26 @@ test("cancelling during a render keeps its bytes and reports the skipped upload"
   assert.ok(ctx.notifications.some((notice) => notice.msg.includes("Cancelling")));
   assert.ok(ctx.messages.some((msg) => msg.type === "ELEMENT_STATUS" && msg.id === id && msg.status === "partial"));
 });
+
+test("cancelling during upload stops later assets and commit while preserving rendered bytes", async () => {
+  const node = new MockSceneNode({ id: "cancel-upload", name: "Sample" });
+  const requests: string[] = [];
+  const ctx = await setupTestEnvironment({
+    nodes: [node],
+    settings: { apiBaseUrl: "https://api.example.com" },
+    customFetch: async (url) => {
+      const path = new URL(url.toString()).pathname;
+      requests.push(path);
+      if (path.endsWith("/batches")) return Response.json({ batchId: "test-batch" });
+      if (path.endsWith("/elements")) return Response.json({ elementUid: "test-element" });
+      if (path.endsWith("/assets/png1x")) await ctx.dispatchUi({ type: "CANCEL" });
+      return Response.json({ archiveStatus: "new" });
+    },
+  });
+  await ctx.dispatchUi({ type: "EXPORT", ids: [node.id], includeSvg: false, includePng2x: true });
+  assert.equal(requests.some(path => path.endsWith("/assets/png2x") || path.endsWith("/commit")), false);
+  assert.ok(ctx.binaryAssetCache.has(node.id, "png1x"));
+  const ready = ctx.messages.find(msg => msg.type === "ENVELOPE_READY");
+  assert.ok(ready);
+  assert.equal(ready.payload.envelope.exportReport?.complete, false);
+});
