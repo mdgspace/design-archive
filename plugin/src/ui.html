@@ -1,0 +1,2139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>dez-Archive Exporter</title>
+  <style>
+    :root {
+      --bg: var(--figma-color-bg, #1e1e1e);
+      --fg: var(--figma-color-text, #ffffff);
+      --fg-secondary: var(--figma-color-text-secondary, #9ca3af);
+      --fg-muted: #6b7280;
+      --border: var(--figma-color-border, #2e2e2e);
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --surface: var(--figma-color-bg-secondary, #252525);
+      --surface-hover: var(--figma-color-bg-hover, #2f2f2f);
+      --accent: var(--figma-color-bg-brand, #0d99ff);
+      --accent-hover: #007be5;
+      --accent-text: var(--figma-color-text-onbrand, #ffffff);
+      --accent-subtle: rgba(13, 153, 255, 0.12);
+      --success: #10b981;
+      --warning: #f59e0b;
+      --warning-bg: rgba(245, 158, 11, 0.15);
+      --error: #ef4444;
+      --error-bg: rgba(239, 68, 68, 0.15);
+      --info: #3b82f6;
+      --badge-bg: rgba(255, 255, 255, 0.06);
+      --focus-ring: rgba(13, 153, 255, 0.4);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    .app-header,
+    .title-row,
+    .controls-row,
+    .list-control-bar,
+    .list-control-right,
+    .element-row,
+    .element-meta,
+    .element-status,
+    .footer-actions,
+    .settings-header {
+      display: flex;
+      align-items: center;
+    }
+
+    .header-left,
+    .scope-bar,
+    .element-info,
+    .app-footer,
+    .settings-body,
+    .settings-group,
+    .field-row,
+    .read-only-box {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .subtitle,
+    .element-name,
+    .segment-btn {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .search-input,
+    .select-dropdown,
+    .field-input {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--fg);
+      border-radius: 5px;
+      outline: none;
+    }
+
+    body {
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 11px;
+      line-height: 1.4;
+      background: var(--bg);
+      color: var(--fg);
+      height: 100vh;
+      width: 100%;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      user-select: none;
+    }
+
+    .app-header {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      justify-content: space-between;
+      background: var(--surface);
+      flex-shrink: 0;
+      min-width: 0;
+    }
+    .header-left {
+      gap: 2px;
+      min-width: 0;
+      overflow: hidden;
+    }
+    .title-row {
+      gap: 6px;
+      min-width: 0;
+    }
+    .title {
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: var(--fg);
+      white-space: nowrap;
+    }
+    .pill-badge {
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: var(--badge-bg);
+      border: 1px solid var(--border-subtle);
+      color: var(--fg-secondary);
+      font-weight: 500;
+      flex-shrink: 0;
+    }
+    .subtitle {
+      font-size: 11px;
+      color: var(--fg-secondary);
+    }
+    .icon-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--fg-secondary);
+      border-radius: 5px;
+      min-width: 26px;
+      height: 26px;
+      padding: 0 6px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 11px;
+      transition: background 0.12s, color 0.12s, border-color 0.12s;
+    }
+    .icon-btn:hover {
+      background: var(--surface-hover);
+      color: var(--fg);
+      border-color: var(--fg-secondary);
+    }
+    button:focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 1px;
+    }
+
+    .scope-bar {
+      padding: 8px 12px 6px;
+      gap: 6px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg);
+      flex-shrink: 0;
+      min-width: 0;
+    }
+    .segmented-control {
+      display: flex;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 2px;
+      gap: 2px;
+      min-width: 0;
+    }
+    .segment-btn {
+      flex: 1;
+      padding: 5px 4px;
+      font-size: 11px;
+      background: transparent;
+      color: var(--fg-secondary);
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-weight: 500;
+      text-align: center;
+      transition: background 0.12s, color 0.12s;
+      min-width: 0;
+    }
+    .segment-btn.active {
+      background: var(--accent);
+      color: var(--accent-text);
+      font-weight: 600;
+    }
+    .segment-btn:hover:not(.active):not(:disabled) {
+      color: var(--fg);
+      background: var(--surface-hover);
+    }
+    .segment-btn:focus-visible,
+    .dropdown-content a:focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: -1px;
+    }
+
+    .controls-row {
+      gap: 6px;
+      min-width: 0;
+    }
+    .search-box {
+      flex: 1;
+      position: relative;
+      min-width: 0;
+    }
+    .search-input {
+      width: 100%;
+      padding: 5px 6px;
+      font-size: 11px;
+      transition: border-color 0.12s, box-shadow 0.12s;
+    }
+    .search-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+    .search-input::placeholder {
+      color: var(--fg-muted);
+    }
+    .select-dropdown {
+      padding: 5px 6px;
+      font-size: 11px;
+      cursor: pointer;
+      flex-shrink: 0;
+      max-width: 95px;
+      transition: border-color 0.12s;
+    }
+    .select-dropdown:focus {
+      border-color: var(--accent);
+    }
+    .btn-scan {
+      padding: 5px 10px !important;
+      font-size: 11px !important;
+      flex-shrink: 0;
+    }
+
+    .filter-chips {
+      display: flex;
+      gap: 3px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+      scrollbar-width: none;
+      min-width: 0;
+    }
+    .filter-chips::-webkit-scrollbar { display: none; }
+    .chip {
+      padding: 3px 8px;
+      border-radius: 12px;
+      border: 1px solid var(--border-subtle);
+      background: var(--surface);
+      color: var(--fg-secondary);
+      font-size: 10.5px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.12s, border-color 0.12s, color 0.12s;
+      flex-shrink: 0;
+      user-select: none;
+    }
+    .chip:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    .chip:hover:not(:disabled) {
+      color: var(--fg);
+      background: var(--surface-hover);
+    }
+    .chip.active {
+      background: var(--accent-subtle);
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .list-control-bar {
+      padding: 6px 12px;
+      justify-content: space-between;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--fg-secondary);
+      flex-shrink: 0;
+      min-width: 0;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .list-control-right {
+      gap: 10px;
+      flex-shrink: 0;
+    }
+    .checkbox-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      user-select: none;
+      font-size: 10.5px;
+      white-space: nowrap;
+    }
+    .checkbox-label input[type="checkbox"] {
+      cursor: pointer;
+      accent-color: var(--accent);
+      width: 12px;
+      height: 12px;
+    }
+    .selection-badge {
+      font-size: 10px;
+      color: var(--fg);
+      font-weight: 500;
+      background: var(--badge-bg);
+      padding: 1px 6px;
+      border-radius: 4px;
+      border: 1px solid var(--border-subtle);
+      white-space: nowrap;
+    }
+
+    .element-list {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 2px 0;
+      background: var(--bg);
+    }
+    .element-row {
+      padding: 5px 12px;
+      gap: 8px;
+      border-bottom: 1px solid var(--border-subtle);
+      transition: background 0.1s;
+      min-width: 0;
+    }
+    .element-row:hover {
+      background: var(--surface-hover);
+    }
+    .element-row.archived-row {
+      opacity: 0.6;
+    }
+    .element-checkbox {
+      cursor: pointer;
+      accent-color: var(--accent);
+      flex-shrink: 0;
+      width: 12px;
+      height: 12px;
+    }
+    .element-type-badge {
+      font-size: 8.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 1px 4px;
+      border-radius: 3px;
+      min-width: 40px;
+      text-align: center;
+      flex-shrink: 0;
+      letter-spacing: 0.02em;
+    }
+    .type-icon { background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.3); }
+    .type-logo { background: rgba(192, 132, 252, 0.15); color: #c084fc; border: 1px solid rgba(192, 132, 252, 0.3); }
+    .type-component { background: rgba(96, 165, 250, 0.15); color: #60a5fa; border: 1px solid rgba(96, 165, 250, 0.3); }
+    .type-social-post { background: rgba(251, 146, 60, 0.15); color: #fb923c; border: 1px solid rgba(251, 146, 60, 0.3); }
+    .type-illustration { background: rgba(52, 211, 153, 0.15); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.3); }
+    .type-image { background: rgba(244, 114, 182, 0.15); color: #f472b6; border: 1px solid rgba(244, 114, 182, 0.3); }
+    .type-frame { background: rgba(156, 163, 175, 0.15); color: #9ca3af; border: 1px solid rgba(156, 163, 175, 0.3); }
+    .type-unknown { background: var(--badge-bg); color: var(--fg-secondary); border: 1px solid var(--border); }
+
+    .element-info {
+      flex: 1;
+      min-width: 0;
+      gap: 1px;
+      overflow: hidden;
+    }
+    .element-name {
+      font-weight: 500;
+      font-size: 11px;
+      color: var(--fg);
+    }
+    .element-meta {
+      font-size: 9.5px;
+      color: var(--fg-secondary);
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+    .badge-review {
+      background: var(--warning-bg);
+      color: #fbbf24;
+      font-size: 9.5px;
+      padding: 1px 5px;
+      border-radius: 3px;
+      font-weight: 600;
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      cursor: help;
+      display: inline-flex;
+      align-items: center;
+      letter-spacing: 0.02em;
+    }
+    .badge-archived {
+      background: rgba(59, 130, 246, 0.15);
+      color: #60a5fa;
+      font-size: 8.5px;
+      padding: 0 4px;
+      border-radius: 3px;
+      font-weight: 500;
+      border: 1px solid rgba(59, 130, 246, 0.3);
+    }
+    .badge-status-err {
+      font-size: 9px;
+      padding: 0 4px;
+      border-radius: 3px;
+      font-weight: 600;
+    }
+
+    .badge-failed {
+      background: rgba(239, 68, 68, 0.25);
+      color: #f87171;
+    }
+    .badge-partial {
+      background: rgba(245, 158, 11, 0.25);
+      color: #fbbf24;
+    }
+
+    .element-status {
+      gap: 4px;
+      font-size: 10px;
+      flex-shrink: 0;
+    }
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .dot-discovered,
+    .dot-skipped { background: var(--fg-muted); }
+    .dot-queued,
+    .dot-archived { background: var(--info); }
+    .dot-exporting { background: var(--warning); animation: pulse 1s infinite alternate; }
+    .dot-uploading { background: var(--accent); animation: pulse 0.7s infinite alternate; }
+    .dot-uploaded,
+    .dot-exported { background: var(--success); }
+    .dot-failed { background: var(--error); }
+    .dot-partial { background: var(--warning); }
+
+    @keyframes pulse {
+      from { opacity: 0.4; }
+      to { opacity: 1; }
+    }
+
+    .empty-state {
+      padding: 36px 16px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      color: var(--fg-secondary);
+    }
+    .empty-title { font-weight: 600; color: var(--fg); font-size: 11.5px; }
+    .empty-desc { font-size: 10.5px; max-width: 240px; color: var(--fg-muted); }
+
+    .app-footer {
+      padding: 8px 12px 10px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      gap: 6px;
+      flex-shrink: 0;
+      min-width: 0;
+    }
+    .progress-box {
+      display: none;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .progress-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 9.5px;
+      color: var(--fg-secondary);
+    }
+    .progress-bar {
+      height: 3px;
+      background: var(--border);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 0.2s ease;
+    }
+    .error-banner {
+      display: none;
+      padding: 5px 8px;
+      background: var(--error-bg);
+      border: 1px solid rgba(239, 68, 68, 0.3);
+      border-radius: 5px;
+      color: #fca5a5;
+      font-size: 10px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .error-banner a {
+      color: #ffffff;
+      text-decoration: underline;
+      cursor: pointer;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .footer-actions {
+      gap: 6px;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+    button.btn {
+      padding: 6px 10px;
+      border-radius: 5px;
+      font-size: 11px;
+      font-weight: 500;
+      border: none;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: background 0.12s, border-color 0.12s, color 0.12s;
+      white-space: nowrap;
+      min-width: 0;
+    }
+
+    button.btn-primary {
+      background: var(--accent);
+      color: var(--accent-text);
+      font-weight: 600;
+      flex: 1 1 120px;
+      min-width: 100px;
+    }
+    button.btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+
+    button.btn-archive {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--fg);
+      flex: 1 1 85px;
+      min-width: 75px;
+    }
+    button.btn-archive:hover:not(:disabled) {
+      background: var(--surface-hover);
+      border-color: var(--fg-secondary);
+    }
+
+    button.btn-secondary {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--fg);
+      flex: 0 0 auto;
+    }
+    button.btn-secondary:hover:not(:disabled) {
+      background: var(--surface-hover);
+    }
+    button.btn-danger {
+      background: var(--error-bg);
+      border: 1px solid var(--error);
+      color: #fca5a5;
+      flex: 1 1 70px;
+    }
+    button.btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .dropdown {
+      position: relative;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+    .dropdown-content {
+      display: none;
+      position: absolute;
+      bottom: 100%;
+      right: 0;
+      margin-bottom: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      min-width: 220px;
+      max-width: 300px;
+      box-shadow: 0 6px 16px rgba(0,0,0,0.45);
+      z-index: 50;
+      padding: 4px;
+    }
+    .dropdown-content a {
+      color: var(--fg);
+      padding: 6px 8px;
+      text-decoration: none;
+      display: block;
+      font-size: 10.5px;
+      border-radius: 4px;
+      cursor: pointer;
+      line-height: 1.3;
+    }
+    .dropdown-content a:hover {
+      background: var(--surface-hover);
+      color: var(--accent);
+    }
+    .settings-panel {
+      display: none;
+      position: absolute;
+      inset: 0;
+      background: var(--bg);
+      z-index: 100;
+      flex-direction: column;
+      overflow-y: auto;
+    }
+    .settings-header {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      justify-content: space-between;
+      background: var(--surface);
+    }
+    .settings-title {
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .settings-body {
+      padding: 12px 14px;
+      gap: 14px;
+      flex: 1;
+    }
+    .settings-group {
+      gap: 6px;
+    }
+    .settings-heading {
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--fg-secondary);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 3px;
+    }
+    .field-row {
+      gap: 3px;
+    }
+    .field-label {
+      font-size: 10.5px;
+      color: var(--fg);
+      font-weight: 500;
+    }
+    .field-desc {
+      font-size: 9.5px;
+      color: var(--fg-muted);
+      line-height: 1.3;
+    }
+    .field-input {
+      width: 100%;
+      padding: 5px 7px;
+      font-size: 10.5px;
+      transition: border-color 0.12s;
+    }
+    .field-input:focus {
+      border-color: var(--accent);
+    }
+    .input-with-button {
+      display: flex;
+      gap: 6px;
+    }
+    .read-only-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 6px 8px;
+      font-family: monospace;
+      font-size: 9.5px;
+      color: var(--fg-secondary);
+      gap: 3px;
+    }
+    .settings-footer {
+      padding: 10px 14px;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      display: flex;
+      justify-content: flex-end;
+      gap: 6px;
+    }
+
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-left">
+      <div class="title-row">
+        <span class="title">dez-Archive</span>
+        <span class="pill-badge" id="versionBadge">v1.0.0</span>
+      </div>
+      <div class="subtitle" id="headerSubtitle">Loading document...</div>
+    </div>
+    <button class="icon-btn" id="openSettingsBtn" aria-label="Plugin Settings">Settings</button>
+  </header>
+
+  <section class="scope-bar" aria-label="Scan Scope & Filter Controls">
+    <div class="segmented-control" role="tablist" aria-label="Scan Scope" id="scopeTablist">
+      <button class="segment-btn active" role="tab" aria-selected="true" data-scope="page" onclick="changeScope('page')" tabindex="0">This page</button>
+      <button class="segment-btn" role="tab" aria-selected="false" data-scope="selection" onclick="changeScope('selection')" tabindex="-1">Selection</button>
+      <button class="segment-btn" role="tab" aria-selected="false" data-scope="sections" onclick="changeScope('sections')" tabindex="-1">Sections</button>
+      <button class="segment-btn" role="tab" aria-selected="false" data-scope="file" onclick="changeScope('file')" tabindex="-1">Whole file</button>
+    </div>
+
+    <div class="controls-row">
+      <div class="search-box">
+        <input type="text" id="searchInput" class="search-input" placeholder="Search name or tag..." aria-label="Search elements by name, tag, or artboard" oninput="handleSearch()">
+      </div>
+      <select id="granularitySelect" class="select-dropdown" aria-label="Discovery granularity" onchange="changeGranularity()">
+        <option value="balanced" selected>Balanced</option>
+        <option value="fine">Fine (Atoms)</option>
+        <option value="coarse">Coarse (Containers)</option>
+      </select>
+      <button class="btn btn-secondary btn-scan" onclick="triggerScan()" title="Scan canvas for elements" aria-label="Scan canvas for elements">Scan</button>
+    </div>
+
+    <div class="filter-chips" role="group" aria-label="Filter by type">
+      <span class="chip active" data-type="all" tabindex="0" role="button" aria-pressed="true" onclick="filterType('all')">All (<span id="countAll">0</span>)</span>
+      <span class="chip" data-type="icon" tabindex="0" role="button" aria-pressed="false" onclick="filterType('icon')">Icons (<span id="countIcon">0</span>)</span>
+      <span class="chip" data-type="logo" tabindex="0" role="button" aria-pressed="false" onclick="filterType('logo')">Logos (<span id="countLogo">0</span>)</span>
+      <span class="chip" data-type="illustration" tabindex="0" role="button" aria-pressed="false" onclick="filterType('illustration')">Illus (<span id="countIllus">0</span>)</span>
+      <span class="chip" data-type="component" tabindex="0" role="button" aria-pressed="false" onclick="filterType('component')">Comp (<span id="countComp">0</span>)</span>
+      <span class="chip" data-type="social-post" tabindex="0" role="button" aria-pressed="false" onclick="filterType('social-post')">Posts (<span id="countPost">0</span>)</span>
+      <span class="chip" data-type="frame" tabindex="0" role="button" aria-pressed="false" onclick="filterType('frame')">Frames (<span id="countFrame">0</span>)</span>
+    </div>
+  </section>
+
+  <div class="list-control-bar">
+    <label class="checkbox-label" for="selectAllCheckbox">
+      <input type="checkbox" id="selectAllCheckbox" onchange="toggleSelectAll(this.checked)">
+      <span id="selectAllLabel">Select all</span>
+    </label>
+    <div class="list-control-right">
+      <label class="checkbox-label" for="showArchivedToggle" title="Show elements already archived">
+        <input type="checkbox" id="showArchivedToggle" onchange="toggleShowArchived(this.checked)">
+        <span>Show archived</span>
+      </label>
+      <span class="selection-badge" id="selectionSummary" aria-live="polite">0 / 0 selected</span>
+    </div>
+  </div>
+
+  <main class="element-list" id="elementList" role="region" aria-label="Discovered Elements">
+    <div class="empty-state">
+      <div class="empty-title">Ready to scan</div>
+      <div class="empty-desc">Click Scan or choose a scope to discover elements.</div>
+    </div>
+  </main>
+
+  <footer class="app-footer">
+    <div class="error-banner" id="errorBanner" role="alert">
+      <span id="errorMessage">Export failed for some elements.</span>
+      <a id="retryFailedLink" role="button" tabindex="0" onclick="retryFailed()">Retry failed</a>
+    </div>
+
+    <div class="progress-box" id="progressBox" aria-live="polite">
+      <div class="progress-header">
+        <span id="progressStage">Exporting...</span>
+        <span id="progressCount">0 / 0</span>
+      </div>
+      <div class="progress-bar">
+        <div class="progress-fill" id="progressFill"></div>
+      </div>
+    </div>
+
+    <div class="footer-actions">
+      <button class="btn btn-primary" id="bundleBtn" onclick="startExport(true)" title="Export PNG/SVG assets + v2 metadata directly to a local ZIP file">
+        Export ZIP (<span id="btnBundleSelectCount">0</span>)
+      </button>
+
+      <button class="btn btn-secondary btn-archive" id="archiveBtn" onclick="startExport(false)" title="Upload selected elements to dez-Archive server" style="display: none;" aria-hidden="true" disabled>
+        Archive (<span id="btnSelectCount">0</span>)
+      </button>
+
+      <button class="btn btn-secondary btn-danger" id="cancelBtn" onclick="cancelRun()" style="display: none;">
+        Cancel
+      </button>
+
+      <div class="dropdown">
+        <button class="btn btn-secondary" id="downloadMenuBtn" onclick="toggleDownloadMenu()" title="Export formats and snapshot downloads" aria-label="Export formats and snapshot downloads">
+          ▾
+        </button>
+        <div class="dropdown-content" id="downloadDropdown" role="menu">
+          <a role="menuitem" tabindex="0" onclick="startExport(true)">Export ZIP for current selection</a>
+          <a role="menuitem" tabindex="0" id="downloadSnapshotBtn" onclick="downloadPreviousBundleSnapshot()">Download Previous Snapshot (.zip)</a>
+          <a role="menuitem" tabindex="0" onclick="downloadJson('envelope', 'dez_metadata_v2', 'the v2 metadata envelope')">Metadata Envelope (v2 JSON)</a>
+          <a role="menuitem" tabindex="0" onclick="downloadJson('snakeCase', 'search_ready', 'search-ready JSON')">Search Ready (v1 legacy)</a>
+          <a role="menuitem" tabindex="0" onclick="downloadJson('legacyV1', 'v1_artboards', 'legacy artboard JSON')">Artboard Tokens (v1)</a>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <div class="settings-panel" id="settingsPanel" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="settings-header">
+      <span class="settings-title" id="settingsTitle">Plugin Settings</span>
+      <button class="icon-btn" onclick="closeSettings()" aria-label="Close Settings">✕</button>
+    </div>
+    <div class="settings-body">
+      <div class="settings-group">
+        <div class="settings-heading">Ingestion Endpoint</div>
+        <div class="field-row">
+          <label class="field-label" for="settingApiBaseUrl">API Base URL</label>
+          <input type="text" id="settingApiBaseUrl" class="field-input" placeholder="Optional (e.g. http://localhost:8787 or blank for offline)">
+          <div class="field-desc">Leave blank to use local ZIP exports only.</div>
+        </div>
+        <div class="field-row">
+          <label class="field-label" for="settingApiToken">API Bearer Token</label>
+          <div class="input-with-button">
+            <input type="password" id="settingApiToken" class="field-input" placeholder="Bearer token">
+            <button class="btn btn-secondary" onclick="clearTokenInput()">Clear</button>
+          </div>
+          <div class="field-desc">Bearer token stored in Figma clientStorage. Never logged or written to file.</div>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <div class="settings-heading">Export Rules</div>
+        <label class="checkbox-label" for="settingIncludeSvg">
+          <input type="checkbox" id="settingIncludeSvg">
+          <span>Include SVG renders</span>
+        </label>
+        <label class="checkbox-label" for="settingIncludePng2x">
+          <input type="checkbox" id="settingIncludePng2x">
+          <span>Include PNG 2x renders (clamped to 4096px)</span>
+        </label>
+        <label class="checkbox-label" for="settingReexportArchived">
+          <input type="checkbox" id="settingReexportArchived">
+          <span>Re-export already archived elements by default</span>
+        </label>
+        <div class="field-row" style="margin-top: 4px;">
+          <label class="field-label" for="settingConcurrency">Export Concurrency</label>
+          <select id="settingConcurrency" class="select-dropdown">
+            <option value="1">1 (Safe & stable)</option>
+            <option value="2">2 (Faster, higher memory)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <div class="settings-heading">Document & Identity</div>
+        <div class="read-only-box" id="docInfoBox">
+          <div><strong>File Key:</strong> <span id="infoFileKey">Detecting...</span> (<span id="infoFileKeySource">unknown</span>)</div>
+          <div><strong>Sandbox Fetch:</strong> <span id="infoFetch">Checking...</span></div>
+          <div><strong>Exporter:</strong> <span id="infoUser">Checking...</span></div>
+        </div>
+
+        <div class="field-row" style="margin-top: 6px;">
+          <label class="field-label" for="inputPastedUrl">Figma File URL Fallback</label>
+          <div class="input-with-button">
+            <input type="text" id="inputPastedUrl" class="field-input" placeholder="https://www.figma.com/design/<key>/...">
+            <button class="btn btn-secondary" onclick="resolveFileKey()">Resolve</button>
+          </div>
+          <div class="field-desc">Paste if fileKey is missing in public plugin sandbox to guarantee canonical deep links.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="settings-footer">
+      <button class="btn btn-secondary" onclick="closeSettings()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveSettingsFromUi()">Save Settings</button>
+    </div>
+  </div>
+
+  <script>
+    const byId = id => document.getElementById(id);
+
+    const appState = {
+      fileKey: null,
+      fileKeySource: "unknown",
+      fileName: "Figma File",
+      user: null,
+      settings: {
+        apiBaseUrl: "",
+        apiToken: "",
+        includeSvg: true,
+        includePng2x: true,
+        granularity: "balanced",
+        concurrency: 1,
+        reexportArchived: false,
+        thumbnails: true,
+      },
+      capabilities: { fetch: true, fileKey: false },
+      currentScope: "page",
+      currentGranularity: "balanced",
+      activeTypeFilter: "all",
+      searchQuery: "",
+      showArchived: false,
+      elements: [], // ElementSummary[]
+      selectedIds: new Set(),
+      userModifiedSelection: false,
+      statusMap: {}, // id -> ElementStatus
+      errorMap: {},  // id -> error string
+      isExporting: false,
+      pendingZipDownload: false,
+      lastRunLocalOnly: false,
+      lastRunAutoZip: false,
+      lastExportRequestedIds: null,
+      lastBatchSummary: null,
+      envelopeData: null,
+    };
+    window.appState = appState;
+
+    function isServerConfigured() {
+      const url = appState.settings?.apiBaseUrl;
+      return typeof url === "string" && url.trim().length > 0;
+    }
+
+    function updateExportControls() {
+      const hasServer = isServerConfigured();
+      const busy = appState.isExporting || isPackagingZip;
+      const hasSelection = appState.selectedIds.size > 0;
+      const archiveBtn = byId("archiveBtn");
+      archiveBtn.style.display = hasServer ? "inline-flex" : "none";
+      archiveBtn.setAttribute("aria-hidden", String(!hasServer));
+      archiveBtn.disabled = busy || !hasSelection || !hasServer;
+      byId("bundleBtn").disabled = busy || !hasSelection;
+    }
+
+    function resetCancelButton(visible) {
+      const button = byId("cancelBtn");
+      button.style.display = visible ? "inline-flex" : "none";
+      button.disabled = false;
+      button.textContent = "Cancel";
+    }
+
+    function postPluginMessage(pluginMessage) {
+      parent.postMessage({ pluginMessage }, "*");
+    }
+
+    window.addEventListener("message", (event) => {
+      const msg = event.data?.pluginMessage;
+      if (!msg || typeof msg !== "object") return;
+
+      switch (msg.type) {
+        case "INIT_STATE":
+          handleInitState(msg);
+          break;
+
+        case "SCAN_RESULT":
+          handleScanResult(msg);
+          break;
+
+        case "ARCHIVE_STATUS":
+          handleArchiveStatus(msg);
+          break;
+
+        case "ELEMENT_STATUS":
+          handleElementStatus(msg);
+          break;
+
+        case "PROGRESS":
+          handleProgress(msg);
+          break;
+
+        case "BATCH_DONE":
+          handleBatchDone(msg);
+          break;
+
+        case "ENVELOPE_READY":
+          handleEnvelopeReady(msg);
+          break;
+
+        case "ERROR":
+          handleGlobalError(msg);
+          break;
+
+        case "SETTINGS_SAVED":
+          appState.settings = msg.settings;
+          syncSettingsUi();
+          updateExportControls();
+          break;
+      }
+    });
+
+    function handleInitState(msg) {
+      appState.fileKey = msg.fileKey;
+      appState.fileKeySource = msg.fileKeySource;
+      appState.fileName = msg.fileName;
+      appState.user = msg.user;
+      appState.settings = { ...appState.settings, ...msg.settings };
+      appState.currentGranularity = appState.settings.granularity || "balanced";
+      byId("granularitySelect").value = appState.currentGranularity;
+      appState.capabilities = msg.capabilities;
+
+      if (msg.pluginVersion || msg.version) {
+        const v = String(msg.pluginVersion || msg.version);
+        byId("versionBadge").textContent = v.startsWith("v") ? v : `v${v}`;
+      }
+
+      byId("headerSubtitle").textContent = `${msg.fileName} · ${msg.pages.length} pages`;
+      byId("infoFileKey").textContent = msg.fileKey || "None (public sandbox)";
+      byId("infoFileKeySource").textContent = msg.fileKeySource;
+      byId("infoFetch").textContent = msg.capabilities.fetch ? "Available" : "Unavailable";
+      byId("infoUser").textContent = msg.user ? msg.user.name : "Anonymous";
+
+      syncSettingsUi();
+      updateExportControls();
+
+      triggerScan();
+    }
+
+    function handleScanResult(msg) {
+      appState.elements = msg.elements || [];
+      appState.selectedIds.clear();
+      appState.statusMap = {};
+      appState.errorMap = {};
+      appState.userModifiedSelection = false;
+
+      for (const el of appState.elements) {
+        appState.statusMap[el.id] = el.status || "discovered";
+        if (!el.archived || appState.settings.reexportArchived) {
+          appState.selectedIds.add(el.id);
+        }
+      }
+
+      refreshList();
+    }
+
+    function handleArchiveStatus(msg) {
+      const byNodeId = msg.byNodeId || {};
+      const isServer = msg.source === "server";
+      let updated = false;
+
+      for (const el of appState.elements) {
+        if (byNodeId[el.id]) {
+          el.archived = true;
+          appState.statusMap[el.id] = "archived";
+          // Default deselection only during initialization before user explicitly changes selection
+          if (!appState.userModifiedSelection && !appState.settings.reexportArchived) {
+            appState.selectedIds.delete(el.id);
+          }
+          updated = true;
+        } else if (isServer) {
+          // Authoritative server lookup clears absent entries
+          if (el.archived) {
+            el.archived = false;
+            if (appState.statusMap[el.id] === "archived") {
+              appState.statusMap[el.id] = "discovered";
+            }
+            if (!appState.userModifiedSelection) {
+              appState.selectedIds.add(el.id);
+            }
+            updated = true;
+          }
+        }
+      }
+
+      if (updated) {
+        refreshList();
+      }
+    }
+
+    function handleElementStatus(msg) {
+      appState.statusMap[msg.id] = msg.status;
+      if (msg.error) {
+        appState.errorMap[msg.id] = msg.error;
+      } else {
+        delete appState.errorMap[msg.id];
+      }
+      if (msg.status === "uploaded") {
+        const el = appState.elements.find(e => e.id === msg.id);
+        if (el) el.archived = true;
+      }
+
+      const statusEl = document.querySelector(`.status-dot[data-status-id="${CSS.escape(msg.id)}"]`);
+      if (statusEl) {
+        statusEl.className = `status-dot dot-${msg.status}`;
+        statusEl.title = msg.error || msg.status;
+      }
+
+      const metaEl = document.querySelector(`.element-meta[data-meta-id="${CSS.escape(msg.id)}"]`);
+      if (metaEl) {
+        metaEl.querySelector(".badge-status-err")?.remove();
+        metaEl.insertAdjacentHTML("beforeend", errorBadge(msg.status, msg.error));
+      }
+    }
+
+    function errorBadge(status, error) {
+      if (status !== "failed" && status !== "partial") return "";
+      const label = status === "failed" ? "Failed" : "Partial";
+      return `<span class="badge-status-err badge-${status}" title="${escapeHtml(error || label)}">${label}</span>`;
+    }
+
+    function handleProgress(msg) {
+      const box = byId("progressBox");
+      box.style.display = "flex";
+
+      const percent = msg.total > 0 ? Math.round((msg.done / msg.total) * 100) : 0;
+      byId("progressFill").style.width = `${percent}%`;
+      byId("progressCount").textContent = `${msg.done} / ${msg.total}`;
+
+      const stageDesc = msg.stage === "uploading" ? "Uploading asset bytes..." : "Rendering @2x/SVG...";
+      byId("progressStage").textContent = stageDesc;
+    }
+
+    function handleBatchDone(msg) {
+      appState.isExporting = false;
+      appState.lastBatchSummary = {
+        uploaded: msg.uploaded,
+        failed: msg.failed,
+        skipped: msg.skipped,
+        localOnly: msg.localOnly,
+        exportedCount: msg.exportedCount
+      };
+
+      if (!isPackagingZip) resetCancelButton(false);
+
+      const active = appState.lastExportRequestedIds;
+      const statuses = appState.elements
+        .filter(el => !active?.length || active.includes(el.id))
+        .map(el => appState.statusMap[el.id]);
+      const partialCount = statuses.filter(status => status === "partial").length;
+      const failedCount = Math.max(
+        statuses.filter(status => status === "failed").length,
+        (msg.failed || 0) - partialCount,
+      );
+
+      let stageMsg = "";
+      if (msg.localOnly) {
+        stageMsg = `Done! ${msg.exportedCount || msg.uploaded} elements exported locally (not uploaded to server)`;
+      } else if (!appState.settings.apiBaseUrl || !appState.capabilities.fetch) {
+        stageMsg = `Done! ${msg.uploaded} elements exported locally (offline mode, no server)`;
+      } else {
+        stageMsg = `Done! ${msg.uploaded} elements uploaded to server`;
+      }
+      if (failedCount > 0) stageMsg += `, ${failedCount} failed`;
+      if (partialCount > 0) stageMsg += `, ${partialCount} partial`;
+      if (msg.skipped > 0) stageMsg += `, ${msg.skipped} skipped`;
+      byId("progressStage").textContent = stageMsg + ".";
+
+      if (failedCount > 0 || partialCount > 0 || (msg.skipped > 0)) {
+        byId("errorBanner").style.display = "flex";
+        let detail = "";
+        const actionWord = msg.localOnly ? "export" : "export or upload";
+        if (failedCount > 0 && partialCount > 0) {
+          detail = `${failedCount} failed, ${partialCount} partial (some assets missing).`;
+        } else if (partialCount > 0) {
+          detail = `${partialCount} element${partialCount > 1 ? "s" : ""} partially exported (some assets failed).`;
+        } else if (failedCount > 0) {
+          detail = `${failedCount} element${failedCount > 1 ? "s" : ""} failed to ${actionWord}.`;
+        } else if (msg.skipped > 0) {
+          detail = `${msg.skipped} element${msg.skipped > 1 ? "s" : ""} skipped during export.`;
+        }
+        byId("errorMessage").textContent = detail;
+        updateRetryLinkUi((msg.skipped > 0) || appState.elements.some(el => appState.statusMap[el.id] === "skipped"));
+      } else {
+        byId("errorBanner").style.display = "none";
+      }
+
+      updateCounts();
+    }
+
+    function isEnvelopeComplete(envelope) {
+      if (!envelope) return false;
+      if (envelope.exportReport) {
+        return Boolean(envelope.exportReport.complete);
+      }
+      // Backward compatibility: check BATCH_DONE summary, warnings, and requested ID counts
+      if (appState.lastBatchSummary) {
+        if ((appState.lastBatchSummary.failed || 0) > 0 || (appState.lastBatchSummary.skipped || 0) > 0) {
+          return false;
+        }
+      }
+      if (envelope.warnings && envelope.warnings.some(w => w.code === "export_issue")) {
+        return false;
+      }
+      if (appState.lastExportRequestedIds && appState.lastExportRequestedIds.length > 0) {
+        if ((envelope.elements || []).length < appState.lastExportRequestedIds.length) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    function handleEnvelopeReady(msg) {
+      appState.envelopeData = msg.payload;
+      const envelope = appState.envelopeData ? appState.envelopeData.envelope : null;
+      byId("downloadMenuBtn").disabled = isPackagingZip;
+
+      updateDownloadMenuUi();
+
+      if (!appState.pendingZipDownload) return;
+      if (!isEnvelopeComplete(envelope)) {
+        updatePartialStatusUi(envelope);
+        return;
+      }
+      appState.pendingZipDownload = false;
+      packageAndDownloadZip();
+    }
+
+    function snapshotCounts(envelope) {
+      const rendered = envelope?.elements?.length || 0;
+      const report = envelope?.exportReport;
+      const summary = appState.lastBatchSummary;
+      const requested = report?.requestedIds?.length ??
+        (appState.lastExportRequestedIds?.length || rendered + (summary?.failed || 0));
+      const failed = report?.failed?.length ?? summary?.failed ?? Math.max(0, requested - rendered);
+      const skipped = report?.skippedIds?.length ?? summary?.skipped ?? 0;
+      return { rendered, requested, failed, skipped };
+    }
+
+    function updatePartialStatusUi(envelope) {
+      const { rendered, requested, failed, skipped } = snapshotCounts(envelope);
+      byId("errorBanner").style.display = "flex";
+      const detail = `Export incomplete: ${rendered} of ${requested} elements rendered (${failed} failed${skipped ? `, ${skipped} skipped` : ""}). Auto-download paused. Retry failed elements or download partial snapshot via menu.`;
+      byId("errorMessage").textContent = detail;
+      byId("progressStage").textContent = `Partial export: ${rendered} / ${requested} rendered (${failed} failed). Auto-download paused.`;
+      byId("progressFill").style.width = "0%";
+      updateRetryLinkUi(skipped > 0);
+    }
+
+    function updateRetryLinkUi(hasSkipped) {
+      byId("retryFailedLink").style.display = "";
+      byId("retryFailedLink").textContent = hasSkipped ? "Retry failed/skipped" : "Retry failed";
+    }
+
+    function updateDownloadMenuUi() {
+      const button = byId("downloadSnapshotBtn");
+      const envelope = appState.envelopeData?.envelope;
+      button.style.display = envelope ? "block" : "none";
+      if (!envelope) return;
+
+      const { rendered, requested } = snapshotCounts(envelope);
+      button.textContent = isEnvelopeComplete(envelope)
+        ? "Download last export ZIP"
+        : `Download Partial Snapshot (.zip) (${rendered} of ${requested} rendered)`;
+    }
+
+    function handleGlobalError(msg) {
+      byId("errorBanner").style.display = "flex";
+      byId("errorMessage").textContent = `[${msg.scope}] ${msg.message}`;
+
+      // Global ERROR from background scans shouldn't cancel unrelated packaging in progress
+      if (msg.scope === "scan") {
+        return;
+      }
+
+      byId("retryFailedLink").style.display = msg.retryable === false ? "none" : "";
+      appState.isExporting = false;
+      appState.pendingZipDownload = false;
+      updateExportControls();
+      if (!isPackagingZip) resetCancelButton(false);
+    }
+
+    function getFilteredElements() {
+      const query = appState.searchQuery.toLowerCase().trim();
+      const type = appState.activeTypeFilter;
+      const showArchived = appState.showArchived;
+
+      return appState.elements.filter((el) => {
+        if (!showArchived && el.archived) return false;
+        if (type !== "all" && el.elementType !== type) return false;
+        if (query) {
+          const matchName = el.name.toLowerCase().includes(query);
+          const matchTag = el.tags && el.tags.some(t => t.toLowerCase().includes(query));
+          const matchSource = el.sourceName && el.sourceName.toLowerCase().includes(query);
+          if (!matchName && !matchTag && !matchSource) return false;
+        }
+        return true;
+      });
+    }
+
+    function refreshList() {
+      const filtered = getFilteredElements();
+      renderList(filtered);
+      updateCounts(filtered);
+    }
+
+    function renderList(filtered) {
+      const listEl = byId("elementList");
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-title">No elements matched</div>
+            <div class="empty-desc">Clear filters or choose a different scope.</div>
+          </div>
+        `;
+        return;
+      }
+
+      let html = "";
+      for (const el of filtered) {
+        const checked = appState.selectedIds.has(el.id) ? "checked" : "";
+        const status = appState.statusMap[el.id] || "discovered";
+        const err = appState.errorMap[el.id];
+        const isArchived = Boolean(el.archived);
+
+        html += `
+          <div class="element-row ${isArchived ? "archived-row" : ""}" data-row-id="${escapeHtml(el.id)}">
+            <input type="checkbox" class="element-checkbox" data-element-id="${escapeHtml(el.id)}" aria-label="Select ${escapeHtml(el.name)}" ${checked} ${isPackagingZip ? "disabled" : ""}>
+            <span class="element-type-badge type-${escapeHtml(el.elementType)}">${escapeHtml(el.elementType)}</span>
+            <div class="element-info">
+              <div class="element-name" title="${escapeHtml(el.name)}">${escapeHtml(el.name)}</div>
+              <div class="element-meta" data-meta-id="${escapeHtml(el.id)}">
+                <span>${el.width}×${el.height}</span>
+                ${el.sourceName ? `<span>· ${escapeHtml(el.sourceName)}</span>` : ""}
+                ${el.reviewRequired ? `<span class="badge-review" title="Ambiguous boundary or generic container name: please verify selected element boundary before export" aria-label="Boundary review required">Review</span>` : ""}
+                ${isArchived ? `<span class="badge-archived">Archived</span>` : ""}
+                ${errorBadge(status, err)}
+              </div>
+            </div>
+            <div class="element-status">
+              <span class="status-dot dot-${escapeHtml(status)}" data-status-id="${escapeHtml(el.id)}" title="${escapeHtml(err || status)}"></span>
+            </div>
+          </div>
+        `;
+      }
+
+      listEl.innerHTML = html;
+    }
+
+    // Delegated safe change handler on element list
+    byId("elementList").addEventListener("change", (e) => {
+      const target = e.target;
+      if (target && target.matches("input[type='checkbox'][data-element-id]")) {
+        const id = target.getAttribute("data-element-id");
+        if (id) {
+          toggleSelectElement(id, target.checked);
+        }
+      }
+    });
+
+    function updateCounts(filtered = getFilteredElements()) {
+      const counts = { all: 0, icon: 0, logo: 0, illustration: 0, component: 0, "social-post": 0, frame: 0 };
+      for (const el of appState.elements) {
+        if (!appState.showArchived && el.archived) continue;
+        counts.all++;
+        if (counts[el.elementType] !== undefined) counts[el.elementType]++;
+      }
+
+      byId("countAll").textContent = counts.all;
+      byId("countIcon").textContent = counts.icon;
+      byId("countLogo").textContent = counts.logo;
+      byId("countIllus").textContent = counts.illustration;
+      byId("countComp").textContent = counts.component;
+      byId("countPost").textContent = counts["social-post"];
+      byId("countFrame").textContent = counts.frame;
+
+      const selectedFiltered = filtered.filter(el => appState.selectedIds.has(el.id)).length;
+      byId("selectionSummary").textContent = `${appState.selectedIds.size} / ${appState.elements.length} selected`;
+      byId("btnSelectCount").textContent = appState.selectedIds.size;
+      byId("btnBundleSelectCount").textContent = appState.selectedIds.size;
+
+      const selectAllCb = byId("selectAllCheckbox");
+      selectAllCb.checked = filtered.length > 0 && selectedFiltered === filtered.length;
+      selectAllCb.indeterminate = selectedFiltered > 0 && selectedFiltered < filtered.length;
+
+      updateExportControls();
+    }
+
+    function toggleSelectElement(id, checked) {
+      appState.userModifiedSelection = true;
+      if (checked) {
+        appState.selectedIds.add(id);
+      } else {
+        appState.selectedIds.delete(id);
+      }
+      updateCounts();
+    }
+
+    function toggleSelectAll(checked) {
+      appState.userModifiedSelection = true;
+      const filtered = getFilteredElements();
+      for (const el of filtered) {
+        if (checked) {
+          appState.selectedIds.add(el.id);
+        } else {
+          appState.selectedIds.delete(el.id);
+        }
+      }
+      refreshList();
+    }
+
+    function toggleShowArchived(checked) {
+      appState.showArchived = checked;
+      refreshList();
+    }
+
+    function handleSearch() {
+      appState.searchQuery = byId("searchInput").value;
+      refreshList();
+    }
+
+    function filterType(type) {
+      appState.activeTypeFilter = type;
+      document.querySelectorAll(".filter-chips .chip").forEach((chip) => {
+        chip.classList.toggle("active", chip.dataset.type === type);
+        chip.setAttribute("aria-pressed", String(chip.dataset.type === type));
+      });
+      refreshList();
+    }
+
+    function changeScope(scope) {
+      appState.currentScope = scope;
+      document.querySelectorAll(".segmented-control .segment-btn").forEach((btn) => {
+        const selected = btn.dataset.scope === scope;
+        btn.classList.toggle("active", selected);
+        btn.setAttribute("aria-selected", String(selected));
+        btn.tabIndex = selected ? 0 : -1;
+      });
+      triggerScan();
+    }
+
+    function changeGranularity() {
+      appState.currentGranularity = byId("granularitySelect").value;
+      triggerScan();
+    }
+
+    function triggerScan() {
+      postPluginMessage({
+        type: "SCAN",
+        scope: appState.currentScope,
+        granularity: appState.currentGranularity,
+      });
+    }
+
+    function beginExport(type, ids, localOnly, autoZip, stage) {
+      appState.pendingZipDownload = autoZip;
+      appState.isExporting = true;
+      updateExportControls();
+      resetCancelButton(true);
+      byId("errorBanner").style.display = "none";
+      byId("progressBox").style.display = "flex";
+      byId("progressFill").style.width = "0%";
+      byId("progressCount").textContent = `0 / ${ids.length}`;
+      byId("progressStage").textContent = stage;
+
+      const { includeSvg, includePng2x, concurrency } = appState.settings;
+      const message = { type, ids, localOnly, includeSvg, includePng2x, concurrency };
+      if (type === "RETRY") message.autoZip = autoZip;
+      postPluginMessage(message);
+    }
+
+    function startExport(localOnly) {
+      if (appState.isExporting || isPackagingZip) return;
+      if (localOnly) byId("downloadDropdown").style.display = "none";
+      if (!localOnly && !isServerConfigured()) return;
+
+      const ids = Array.from(appState.selectedIds);
+      if (ids.length === 0) {
+        if (localOnly) alert("Select at least one element to export.");
+        return;
+      }
+
+      appState.errorMap = {};
+      appState.lastRunLocalOnly = localOnly;
+      appState.lastRunAutoZip = localOnly;
+      appState.lastExportRequestedIds = ids;
+      appState.lastBatchSummary = null;
+      const stage = localOnly ? "Rendering selected elements for ZIP..." : "Preparing export...";
+      beginExport("EXPORT", ids, localOnly, localOnly, stage);
+    }
+
+    function downloadPreviousBundleSnapshot() {
+      byId("downloadDropdown").style.display = "none";
+      const envelope = appState.envelopeData?.envelope;
+      if (!envelope?.elements?.length) {
+        alert("Run an export to create a snapshot.");
+        return;
+      }
+      packageAndDownloadZip({ isExplicitPartial: !isEnvelopeComplete(envelope) });
+    }
+
+    function cancelRun() {
+      if (isPackagingZip) {
+        cancelZipRequested = true;
+      } else {
+        appState.pendingZipDownload = false;
+        postPluginMessage({ type: "CANCEL" });
+      }
+      const button = byId("cancelBtn");
+      button.textContent = "Stopping...";
+      button.disabled = true;
+    }
+
+    function getRetryCandidateIds() {
+      const ids = new Set();
+
+      // 1. Elements marked failed, partial, or skipped in UI statusMap
+      for (const el of appState.elements) {
+        const s = appState.statusMap[el.id];
+        if (s === "failed" || s === "partial" || s === "skipped") {
+          ids.add(el.id);
+        }
+      }
+
+      // 2. Elements in envelope exportReport (failed, skippedIds, or missing from elements)
+      const envelope = appState.envelopeData ? appState.envelopeData.envelope : null;
+      if (envelope) {
+        const report = envelope.exportReport;
+        if (report) {
+          if (Array.isArray(report.failed)) {
+            for (const f of report.failed) {
+              if (f && f.id) ids.add(f.id);
+            }
+          }
+          if (Array.isArray(report.skippedIds)) {
+            for (const id of report.skippedIds) {
+              if (id) ids.add(id);
+            }
+          }
+          if (Array.isArray(report.requestedIds)) {
+            const renderedIds = new Set((envelope.elements || []).map(e => e.id));
+            for (const reqId of report.requestedIds) {
+              if (!renderedIds.has(reqId)) {
+                ids.add(reqId);
+              }
+            }
+          }
+        }
+
+        // Never include successfully rendered elements in retry queue
+        for (const el of envelope.elements || []) {
+          if (!ids.has(el.id)) continue;
+          const isFailedInUi = appState.statusMap[el.id] === "failed" || appState.statusMap[el.id] === "partial";
+          const isFailedInReport = Boolean(report?.failed?.some(f => f.id === el.id));
+          if (!isFailedInUi && !isFailedInReport) {
+            ids.delete(el.id);
+          }
+        }
+      }
+
+      const activeIds = appState.lastExportRequestedIds;
+      if (activeIds?.length) {
+        const targets = activeIds.filter(id => ids.has(id));
+        // Batch creation can fail before any element status or new envelope arrives.
+        return targets.length || appState.lastBatchSummary ? targets : [...activeIds];
+      }
+      return Array.from(ids);
+    }
+
+    function retryFailed() {
+      if (appState.isExporting || isPackagingZip) return;
+      const ids = getRetryCandidateIds();
+      if (ids.length === 0) return;
+
+      for (const id of ids) {
+        delete appState.errorMap[id];
+      }
+      beginExport("RETRY", ids, appState.lastRunLocalOnly, appState.lastRunAutoZip, "Retrying...");
+    }
+
+    const CRC_TABLE = new Uint32Array(256);
+    for (let i = 0; i < 256; i++) {
+      let c = i;
+      for (let k = 0; k < 8; k++) {
+        c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      }
+      CRC_TABLE[i] = c >>> 0;
+    }
+
+    function calculateCrc32(bytes) {
+      let crc = 0xFFFFFFFF;
+      for (let i = 0; i < bytes.length; i++) {
+        crc = CRC_TABLE[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8);
+      }
+      return (crc ^ 0xFFFFFFFF) >>> 0;
+    }
+
+    const MAX_ZIP_BUDGET_BYTES = 200 * 1024 * 1024; // 200MB budget
+
+    class SimpleZip {
+      static MAX_BUDGET = MAX_ZIP_BUDGET_BYTES;
+
+      constructor(budget = MAX_ZIP_BUDGET_BYTES) {
+        this.budget = budget;
+        this.currentBytes = 0;
+        this.files = [];
+      }
+
+      enforceBudget(additionalBytes) {
+        if (this.currentBytes + additionalBytes > this.budget) {
+          throw new Error(
+            `ZIP memory budget exceeded (${Math.round((this.currentBytes + additionalBytes) / (1024 * 1024))}MB > ${Math.round(this.budget / (1024 * 1024))}MB). Limit selection size.`
+          );
+        }
+      }
+
+      clear() {
+        this.files = [];
+        this.currentBytes = 0;
+      }
+
+      addFile(path, content) {
+        let bytes;
+        if (typeof content === "string") {
+          bytes = new TextEncoder().encode(content);
+        } else if (content instanceof Uint8Array) {
+          bytes = content;
+        } else if (content instanceof ArrayBuffer) {
+          bytes = new Uint8Array(content);
+        } else {
+          bytes = new Uint8Array(content);
+        }
+        this.enforceBudget(bytes.length);
+        this.currentBytes += bytes.length;
+        const nameBytes = new TextEncoder().encode(path);
+        const crc = calculateCrc32(bytes);
+        this.files.push({ path, nameBytes, bytes, crc });
+      }
+
+      toBlob() {
+        const now = new Date();
+        const dosTime = (now.getHours() << 11) | (now.getMinutes() << 5) | Math.floor(now.getSeconds() / 2);
+        const dosDate = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+
+        const localParts = [];
+        const centralParts = [];
+        let offset = 0;
+
+        for (const f of this.files) {
+          // Local File Header (30 bytes + filename length)
+          const localHeader = new Uint8Array(30 + f.nameBytes.length);
+          const view = new DataView(localHeader.buffer);
+          view.setUint32(0, 0x04034b50, true);
+          view.setUint16(4, 20, true);         // Version needed: 2.0
+          view.setUint16(6, 0x0800, true);     // UTF-8 filename flag
+          view.setUint16(8, 0, true);          // Store (no compression)
+          view.setUint16(10, dosTime, true);
+          view.setUint16(12, dosDate, true);
+          view.setUint32(14, f.crc, true);
+          view.setUint32(18, f.bytes.length, true);
+          view.setUint32(22, f.bytes.length, true);
+          view.setUint16(26, f.nameBytes.length, true);
+          view.setUint16(28, 0, true);
+          localHeader.set(f.nameBytes, 30);
+
+          // Central Directory Header (46 bytes + filename length)
+          const centralHeader = new Uint8Array(46 + f.nameBytes.length);
+          const cView = new DataView(centralHeader.buffer);
+          cView.setUint32(0, 0x02014b50, true);
+          cView.setUint16(4, 20, true);
+          cView.setUint16(6, 20, true);
+          cView.setUint16(8, 0x0800, true);
+          cView.setUint16(10, 0, true);
+          cView.setUint16(12, dosTime, true);
+          cView.setUint16(14, dosDate, true);
+          cView.setUint32(16, f.crc, true);
+          cView.setUint32(20, f.bytes.length, true);
+          cView.setUint32(24, f.bytes.length, true);
+          cView.setUint16(28, f.nameBytes.length, true);
+          cView.setUint16(30, 0, true);
+          cView.setUint16(32, 0, true);
+          cView.setUint16(34, 0, true);
+          cView.setUint16(36, 0, true);
+          cView.setUint32(38, 0, true);
+          cView.setUint32(42, offset, true);
+          centralHeader.set(f.nameBytes, 46);
+
+          localParts.push(localHeader, f.bytes);
+          centralParts.push(centralHeader);
+
+          offset += localHeader.length + f.bytes.length;
+        }
+
+        const centralOffset = offset;
+        let centralSize = 0;
+        for (const cp of centralParts) centralSize += cp.length;
+
+        // End of Central Directory Record (22 bytes)
+        const eocd = new Uint8Array(22);
+        const eView = new DataView(eocd.buffer);
+        eView.setUint32(0, 0x06054b50, true);
+        eView.setUint16(4, 0, true);
+        eView.setUint16(6, 0, true);
+        eView.setUint16(8, this.files.length, true);
+        eView.setUint16(10, this.files.length, true);
+        eView.setUint32(12, centralSize, true);
+        eView.setUint32(16, centralOffset, true);
+        eView.setUint16(20, 0, true);
+
+        return new Blob([...localParts, ...centralParts, eocd], { type: "application/zip" });
+      }
+    }
+
+    function downloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+    }
+
+    function fetchAsset(id, kind, timeoutMs = 10000) {
+      return new Promise((resolve) => {
+        let timer = null;
+
+        function onMessage(event) {
+          const msg = event.data?.pluginMessage;
+          if (!msg || typeof msg !== "object") return;
+          if (msg.type === "ASSET" && msg.id === id && msg.kind === kind) {
+            window.removeEventListener("message", onMessage);
+            if (timer) clearTimeout(timer);
+            const ok = Boolean(msg.bytes && msg.bytes.length > 0);
+            const bytes = msg.bytes
+              ? (msg.bytes instanceof Uint8Array ? msg.bytes : new Uint8Array(msg.bytes))
+              : null;
+            resolve({
+              ok,
+              bytes,
+              error: msg.error || (ok ? null : "No bytes returned"),
+            });
+          }
+        }
+
+        window.addEventListener("message", onMessage);
+
+        timer = setTimeout(() => {
+          window.removeEventListener("message", onMessage);
+          resolve({
+            ok: false,
+            bytes: null,
+            error: `Timeout waiting for asset ${id} (${kind})`,
+          });
+        }, timeoutMs);
+
+        postPluginMessage({ type: "GET_ASSET", id, kind });
+      });
+    }
+
+    let isPackagingZip = false;
+    let cancelZipRequested = false;
+
+    function setPackaging(active) {
+      isPackagingZip = active;
+      const controls = document.querySelectorAll(
+        ".segment-btn, #searchInput, #granularitySelect, .btn-scan, .chip, " +
+        "#selectAllCheckbox, #showArchivedToggle, .element-checkbox, #downloadMenuBtn"
+      );
+      for (const control of controls) control.disabled = active;
+      updateExportControls();
+      resetCancelButton(active || appState.isExporting);
+    }
+
+    async function packageAndDownloadZip(options = {}) {
+      if (isPackagingZip) return;
+      if (!appState.envelopeData || !appState.envelopeData.envelope) {
+        alert("No export data available. Please select elements and export first.");
+        return;
+      }
+
+      const isExplicitPartial = Boolean(options.isExplicitPartial);
+
+      // Clone envelope so deduplication and path rewriting do not mutate sandbox state
+      const envelope = JSON.parse(JSON.stringify(appState.envelopeData.envelope));
+      const elements = envelope.elements || [];
+      if (elements.length === 0) {
+        alert("Export envelope contains no elements.");
+        return;
+      }
+
+      // Preserve or synthesize exportReport for partial snapshots
+      if (isExplicitPartial && !envelope.exportReport) {
+        envelope.exportReport = {
+          requestedIds: appState.lastExportRequestedIds || elements.map(e => e.id),
+          failed: (appState.lastBatchSummary?.failed || 0) > 0 ? [{ id: "failed-node", error: "Export failed" }] : [],
+          skippedIds: [],
+          complete: false,
+        };
+      }
+
+      cancelZipRequested = false;
+      setPackaging(true);
+      try {
+        await downloadZip(envelope, elements, isExplicitPartial);
+      } finally {
+        setPackaging(false);
+      }
+    }
+
+    async function downloadZip(envelope, elements, isExplicitPartial) {
+      const progressBox = byId("progressBox");
+      progressBox.style.display = "flex";
+      byId("progressFill").style.width = "0%";
+      byId("progressStage").textContent = "Preparing ZIP bundle...";
+      byId("progressCount").textContent = "0 assets";
+
+      const zip = new SimpleZip();
+      const assetCatalog = [];
+      const skippedList = [];
+      const errorsList = [];
+
+      const tasks = [];
+      for (const element of elements) {
+        for (const kind of ["png1x", "png2x", "svg"]) {
+          const file = element.assetFiles?.[kind];
+          if (!file) continue;
+          const skipped = kind === "png2x" && file.status === "skipped" ||
+            kind === "svg" && (file.status !== "ok" || !file.filename);
+          if (skipped) {
+            skippedList.push({
+              elementId: element.id,
+              elementName: element.name,
+              kind,
+              reason: file.reason || "skipped_by_policy",
+            });
+            continue;
+          }
+          if (kind === "png2x" && !file.filename) continue;
+          tasks.push({ element, kind, file, mime: file.mime || (kind === "svg" ? "image/svg+xml" : "image/png") });
+        }
+      }
+
+      const totalTasks = tasks.length;
+
+      // Map for exact byte deduplication (key: sha256:mime -> canonical asset record)
+      const dedupedAssets = new Map();
+
+      for (let i = 0; i < totalTasks; i++) {
+        if (cancelZipRequested) break;
+
+        const task = tasks[i];
+        byId("progressStage").textContent = `Pulling asset ${i + 1}/${totalTasks}: ${task.element.name} (${task.kind})...`;
+        byId("progressCount").textContent = `${i + 1} / ${totalTasks}`;
+        byId("progressFill").style.width = `${Math.round(((i + 1) / totalTasks) * 85)}%`;
+
+        const res = await fetchAsset(task.element.id, task.kind);
+
+        if (!res.ok || !res.bytes || res.bytes.length === 0) {
+          errorsList.push({
+            elementId: task.element.id,
+            elementName: task.element.name,
+            kind: task.kind,
+            error: res.error || "Missing asset bytes from GET_ASSET cache",
+          });
+          continue;
+        }
+
+        if (typeof task.file.bytes === "number" && res.bytes.byteLength !== task.file.bytes) {
+          errorsList.push({
+            elementId: task.element.id,
+            elementName: task.element.name,
+            kind: task.kind,
+            error: `Byte length mismatch: expected ${task.file.bytes}, got ${res.bytes.byteLength}`,
+          });
+          continue;
+        }
+
+        let realSha256 = "";
+        if (typeof crypto !== "undefined" && crypto.subtle) {
+          try {
+            const hashBuf = await crypto.subtle.digest("SHA-256", res.bytes);
+            realSha256 = Array.from(new Uint8Array(hashBuf))
+              .map(b => b.toString(16).padStart(2, "0"))
+              .join("");
+          } catch (hashErr) {
+            console.warn("[dez] SubtleCrypto error:", hashErr);
+          }
+        }
+
+        if (task.file.sha256 && realSha256) {
+          const expectedClean = task.file.sha256.replace(/^sha256:/i, "").toLowerCase();
+          if (realSha256 !== expectedClean) {
+            errorsList.push({
+              elementId: task.element.id,
+              elementName: task.element.name,
+              kind: task.kind,
+              error: `SHA-256 hash mismatch: expected ${expectedClean}, got ${realSha256}`,
+            });
+            continue;
+          }
+        }
+
+        const effectiveHash = realSha256 || (task.file.sha256 ? task.file.sha256.replace(/^sha256:/i, "") : "");
+        const dedupeKey = `${effectiveHash || task.file.filename}:${task.mime}`;
+
+        let canonical = dedupedAssets.get(dedupeKey);
+        if (!canonical) {
+          canonical = {
+            canonicalFilename: task.file.filename,
+            bytes: res.bytes,
+            sha256: effectiveHash,
+            mime: task.mime,
+            elementType: task.element.elementType,
+            sources: [],
+          };
+          dedupedAssets.set(dedupeKey, canonical);
+        }
+        canonical.sources.push({
+          elementId: task.element.id,
+          elementName: task.element.name,
+          kind: task.kind,
+        });
+
+        task.file.filename = canonical.canonicalFilename;
+        task.file.bytes = res.bytes.byteLength;
+        if (effectiveHash) task.file.sha256 = effectiveHash;
+
+        await new Promise(r => setTimeout(r, 5));
+      }
+
+      if (cancelZipRequested) {
+        zip.clear();
+        byId("progressStage").textContent = "ZIP packaging cancelled.";
+        return;
+      }
+
+      if (errorsList.length > 0) {
+        zip.clear();
+
+        byId("errorBanner").style.display = "flex";
+        const errorDetail = `Export bundle failed: ${errorsList.length} declared active asset(s) were missing or corrupted. Bundle download aborted to prevent invalid ZIP archive. Try re-exporting or export a smaller selection.`;
+        byId("errorMessage").textContent = errorDetail;
+        byId("progressStage").textContent = `Bundle packaging failed: ${errorsList.length} asset(s) missing or hash mismatch. Download aborted.`;
+        byId("progressFill").style.width = "0%";
+
+        return;
+      }
+
+      byId("progressStage").textContent = "Compiling ZIP archive...";
+      byId("progressFill").style.width = "90%";
+
+      // Emit physical files into ZIP enforcing memory budget
+      try {
+        for (const entry of dedupedAssets.values()) {
+          zip.addFile(`assets/${entry.canonicalFilename}`, entry.bytes);
+          assetCatalog.push({
+            filename: `assets/${entry.canonicalFilename}`,
+            elementId: entry.sources[0].elementId,
+            elementName: entry.sources[0].elementName || "",
+            elementType: entry.elementType,
+            kind: entry.sources[0].kind,
+            mime: entry.mime,
+            bytes: entry.bytes.byteLength,
+            sha256: entry.sha256,
+            sources: entry.sources,
+          });
+        }
+      } catch (budgetErr) {
+        zip.clear();
+        byId("errorBanner").style.display = "flex";
+        byId("errorMessage").textContent = budgetErr.message;
+        byId("progressStage").textContent = "ZIP packaging halted: memory budget exceeded.";
+        return;
+      }
+
+      // 1. metadata.json (cloned envelope with canonical asset filenames and intact elements)
+      const metadataJson = JSON.stringify(envelope, null, 2);
+      zip.addFile("metadata.json", metadataJson);
+
+      // 2. manifest.json (one entry per physical file in assets/, with sources list and exportReport)
+      const manifest = {
+        batchId: envelope.batchId,
+        exportedAt: envelope.exportedAt,
+        fileName: envelope.fileName,
+        fileKey: envelope.fileKey,
+        pluginVersion: envelope.pluginVersion || "1.0.0",
+        totalElements: elements.length,
+        totalAssets: assetCatalog.length,
+        isPartial: isExplicitPartial,
+        exportReport: envelope.exportReport || null,
+        assets: assetCatalog,
+        skipped: skippedList,
+        errors: errorsList,
+      };
+      zip.addFile("manifest.json", JSON.stringify(manifest, null, 2));
+
+      const { requested: totalReq, failed: failedNum, skipped } = snapshotCounts(envelope);
+      const readmeText = [
+        isExplicitPartial
+          ? `PARTIAL EXPORT: ${elements.length} of ${totalReq} rendered, ${failedNum} failed, ${skipped} skipped. Retry to complete the export.`
+          : "dez-Archive export",
+        `Document: ${envelope.fileName || "Untitled"}`,
+        `Batch: ${envelope.batchId || "unknown"}`,
+        `Exported: ${envelope.exportedAt || new Date().toISOString()}`,
+        "",
+        "metadata.json contains each source element and its Figma references.",
+        "manifest.json lists the asset files, including any skipped or failed exports.",
+        "Identical renders share a file in assets/ and retain separate source records.",
+      ].join("\n");
+      zip.addFile("README.txt", readmeText);
+
+      const blob = zip.toBlob();
+      const suffix = isExplicitPartial ? "_bundle_partial.zip" : "_bundle.zip";
+      const zipFilename = `${downloadFileStem()}_${envelope.batchId}${suffix}`;
+
+      downloadBlob(blob, zipFilename);
+
+      byId("progressFill").style.width = "100%";
+      const doneMsg = isExplicitPartial
+        ? `Partial bundle downloaded (${elements.length} of ${totalReq} elements rendered; ${failedNum} failed/missing).`
+        : `Bundle downloaded! (${assetCatalog.length} unique asset(s) across ${elements.length} element(s)).`;
+      byId("progressStage").textContent = doneMsg;
+
+      if (isExplicitPartial) {
+        byId("errorBanner").style.display = "flex";
+      }
+
+    }
+
+    function toggleDownloadMenu() {
+      updateDownloadMenuUi();
+      const d = byId("downloadDropdown");
+      d.style.display = d.style.display === "block" ? "none" : "block";
+    }
+
+    window.addEventListener("click", (e) => {
+      if (!e.target.closest(".dropdown")) {
+        byId("downloadDropdown").style.display = "none";
+      }
+    });
+
+    function downloadJson(key, suffix, description) {
+      byId("downloadDropdown").style.display = "none";
+      const data = appState.envelopeData?.[key];
+      if (!data) {
+        alert(`Run an export to produce ${description}.`);
+        return;
+      }
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      downloadBlob(blob, `${downloadFileStem()}_${suffix}.json`);
+    }
+
+    function downloadFileStem() {
+      return (appState.fileName || "dez_archive").toLowerCase().replace(/[^a-z0-9_-]+/g, "_");
+    }
+
+    byId("openSettingsBtn").addEventListener("click", () => {
+      syncSettingsUi();
+      byId("settingsPanel").style.display = "flex";
+    });
+
+    function closeSettings() {
+      byId("settingsPanel").style.display = "none";
+    }
+
+    const textSettings = {
+      apiBaseUrl: byId("settingApiBaseUrl"),
+      apiToken: byId("settingApiToken"),
+    };
+    const checkboxSettings = {
+      includeSvg: byId("settingIncludeSvg"),
+      includePng2x: byId("settingIncludePng2x"),
+      reexportArchived: byId("settingReexportArchived"),
+    };
+    const concurrencyInput = byId("settingConcurrency");
+
+    function syncSettingsUi() {
+      for (const [key, input] of Object.entries(textSettings)) {
+        input.value = appState.settings[key] || "";
+      }
+      for (const [key, input] of Object.entries(checkboxSettings)) {
+        input.checked = Boolean(appState.settings[key]);
+      }
+      concurrencyInput.value = String(appState.settings.concurrency || 1);
+    }
+
+    function clearTokenInput() {
+      textSettings.apiToken.value = "";
+    }
+
+    function saveSettingsFromUi() {
+      const updated = { concurrency: parseInt(concurrencyInput.value, 10) || 1 };
+      for (const [key, input] of Object.entries(textSettings)) {
+        updated[key] = input.value.trim();
+      }
+      for (const [key, input] of Object.entries(checkboxSettings)) {
+        updated[key] = input.checked;
+      }
+      appState.settings = { ...appState.settings, ...updated };
+      postPluginMessage({ type: "SAVE_SETTINGS", settings: updated });
+      updateExportControls();
+      closeSettings();
+    }
+
+    function resolveFileKey() {
+      const url = byId("inputPastedUrl").value.trim();
+      if (!url) return;
+      postPluginMessage({ type: "RESOLVE_FILE_KEY", url });
+    }
+
+    function escapeHtml(str) {
+      if (!str) return "";
+      return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+
+    document.addEventListener("keydown", function(e) {
+      if (e.key === "Escape") {
+        const settingsPanel = byId("settingsPanel");
+        if (settingsPanel && settingsPanel.style.display === "flex") {
+          closeSettings();
+          return;
+        }
+        const dropdown = byId("downloadDropdown");
+        if (dropdown && dropdown.style.display === "block") {
+          dropdown.style.display = "none";
+          return;
+        }
+      }
+
+      if (e.key === "Enter" || e.key === " ") {
+        const target = e.target;
+        if (!target) return;
+        if (target.matches('[role="menuitem"], #retryFailedLink')) {
+          e.preventDefault();
+          target.click();
+        }
+      }
+    });
+
+    const scopeTablist = byId("scopeTablist");
+    if (scopeTablist) {
+      scopeTablist.addEventListener("keydown", function(e) {
+        if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+          const tabs = Array.from(scopeTablist.querySelectorAll('[role="tab"]'));
+          const idx = tabs.indexOf(document.activeElement);
+          if (idx !== -1) {
+            e.preventDefault();
+            const nextIdx = e.key === "ArrowRight"
+              ? (idx + 1) % tabs.length
+              : (idx - 1 + tabs.length) % tabs.length;
+            tabs[nextIdx].focus();
+            tabs[nextIdx].click();
+          }
+        }
+      });
+    }
+
+    postPluginMessage({ type: "INIT" });
+  </script>
+</body>
+</html>
