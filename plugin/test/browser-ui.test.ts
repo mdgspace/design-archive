@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -189,7 +190,7 @@ async function assertZip(sourceIds: string[]) {
   try {
     const zipPath = path.join(directory, "bundle.zip");
     fs.writeFileSync(zipPath, downloads[0].bytes);
-    const script = path.resolve(__dirname, "../scripts/verify-bundle.py");
+    const script = fileURLToPath(new URL("../scripts/verify-bundle.py", import.meta.url));
     const verified = JSON.parse(execFileSync("python3", [script, zipPath], { encoding: "utf8" }));
     assert.deepEqual(verified.integrityErrors, []);
     assert.equal(verified.elements, sourceIds.length);

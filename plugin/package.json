@@ -1,6 +1,7 @@
 {
   "name": "dez-archive-plugin",
   "version": "1.0.0",
+  "type": "module",
   "description": "dez-Archive Multimodal Exporter Plugin for Figma",
   "main": "dist/code.js",
   "scripts": {

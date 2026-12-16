@@ -354,7 +354,7 @@ test("createBatch issues POST /v1/archive/batches with stable Idempotency-Key an
 
   const req: CreateBatchRequest = {
     fileKey: "AbC123",
-    fileName: "the scare co.",
+    fileName: "example studio.",
     scope: dummyScope,
     elementCount: 42,
   };

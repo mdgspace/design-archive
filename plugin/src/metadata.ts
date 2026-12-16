@@ -368,7 +368,7 @@ export function toLegacyV1Envelope(envelope: Envelope): LegacyEnvelopeV1 {
   };
 }
 
-/** Project Envelope to the legacy snake_case format (the_scare_co_search_ready.json). */
+/** Project Envelope to the legacy snake_case format (example_search_ready.json). */
 export function toSnakeCase(envelope: Envelope): LegacySnakeCaseEnvelope {
   return {
     file_name: envelope.fileName,

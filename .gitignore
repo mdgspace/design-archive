@@ -11,7 +11,6 @@ __pycache__/
 *credentials*
 *secret*
 *.zip
-/the_scare_co_*.json
-/the_scare_co_copy__btc_MVT95VPW_bundle/
+/*_search_ready.json
+/*_bundle/
 /docs/
-*.md

@@ -28,7 +28,7 @@ const mkSheet = (children: NodeLike[], name = "Artboard Presentation Sheet"): No
 
 test("Benchmark: User explicit selection preserves messy-named compound asset whole", () => {
   const logo = mkNode("logo_complex", "FRAME", {
-    name: "the scare co. (Copy)",
+    name: "example studio. (Copy)",
     x: 100,
     y: 100,
     width: 473,
@@ -85,7 +85,7 @@ test("Regression: Cohesive drawings stay whole across collages, raster+text badg
       tree: mkPage([
         mkSheet([
           mkNode("badge_frame", "FRAME", {
-            name: "the scare co. (Copy)",
+            name: "example studio. (Copy)",
             x: 100,
             y: 100,
             width: 250,
@@ -104,7 +104,7 @@ test("Regression: Cohesive drawings stay whole across collages, raster+text badg
       tree: mkPage([
         mkSheet([
           mkNode("mascot_carrier", "GROUP", {
-            name: "the scare co. (Copy)",
+            name: "example studio. (Copy)",
             x: 100,
             y: 100,
             width: 300,

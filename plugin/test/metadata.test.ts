@@ -1,5 +1,5 @@
+import { fileURLToPath } from "node:url";
 import fs from "node:fs";
-import path from "node:path";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -46,7 +46,7 @@ function makeSampleStats(overrides: Partial<SubtreeStats> = {}): SubtreeStats {
       ["#360A5C", 12],
       ["#F98510", 5],
     ]),
-    text: ["The Scare Co."],
+    text: ["Example Studio."],
     hasMissingFont: false,
     hasEffects: false,
     hasBlur: false,
@@ -77,7 +77,7 @@ function makeElement(overrides: Partial<BuildElementInput> = {}) {
     boundingBox: { x: 0, y: 0, width, height },
     pageName: "Elements",
     fileKey: "AbC123xyz",
-    fileName: "the scare co.",
+    fileName: "example studio.",
     creator: null,
     source: { discoveredBy: "heuristic", scanRootId: id, granularity: "balanced" },
     decision: { boundary: "complete_asset", signals: [], reviewRequired: false },
@@ -93,7 +93,7 @@ function makeElement(overrides: Partial<BuildElementInput> = {}) {
 function makeEnvelope(input: Pick<BuildEnvelopeInput, "elements"> & Partial<BuildEnvelopeInput>) {
   return buildEnvelope({
     fileKey: "AbC123xyz",
-    fileName: "the scare co.",
+    fileName: "example studio.",
     exportedBy: null,
     scope: { kind: "page", pageIds: ["0:1"], pageNames: ["Elements"] },
     granularity: "balanced",
@@ -102,20 +102,20 @@ function makeEnvelope(input: Pick<BuildEnvelopeInput, "elements"> & Partial<Buil
 }
 
 test("buildDeepLink: returns null when fileKey is null", () => {
-  assert.equal(buildDeepLink(null, "the scare co.", "13:16"), null);
+  assert.equal(buildDeepLink(null, "example studio.", "13:16"), null);
 });
 
 test("buildDeepLink: constructs canonical URL with design prefix and dashed node-id", () => {
   assert.equal(
-    buildDeepLink("AbC123xyz", "the scare co.", "13:16"),
-    "https://www.figma.com/design/AbC123xyz/the-scare-co.?node-id=13-16",
+    buildDeepLink("AbC123xyz", "example studio.", "13:16"),
+    "https://www.figma.com/design/AbC123xyz/example-studio.?node-id=13-16",
   );
 });
 
 test("parseFileKey: extracts fileKey from design and legacy file URLs", () => {
   assert.equal(
-    parseFileKey("https://www.figma.com/design/iKKyNCWhJiMJxkM5tEGffk/the-scare-co?node-id=13-16"),
-    "iKKyNCWhJiMJxkM5tEGffk",
+    parseFileKey("https://www.figma.com/design/ExampleFigmaFileKey123/example-studio?node-id=13-16"),
+    "ExampleFigmaFileKey123",
   );
   assert.equal(parseFileKey("https://www.figma.com/file/AbC123xyz/my-file"), "AbC123xyz");
   assert.equal(parseFileKey("https://example.com/not-a-figma-url"), null);
@@ -198,7 +198,7 @@ test("toLegacyV1: projects ElementV3 to exact v1 shape", () => {
     nodeType: "COMPONENT",
     width: 473,
     height: 559,
-    fileKey: "iKKyNCWhJiMJxkM5tEGffk",
+    fileKey: "ExampleFigmaFileKey123",
     classification: { elementType: "logo", classification: { reason: "component + logo name" } },
   });
 
@@ -210,7 +210,7 @@ test("toLegacyV1: projects ElementV3 to exact v1 shape", () => {
   assert.ok(legacy.deepLink?.includes("13-16"));
 });
 
-test("toSnakeCase: serializes Envelope to the_scare_co_search_ready.json format", () => {
+test("toSnakeCase: serializes Envelope to example_search_ready.json format", () => {
   const el = makeElement({
     name: "logo",
     nodeType: "COMPONENT",
@@ -221,7 +221,7 @@ test("toSnakeCase: serializes Envelope to the_scare_co_search_ready.json format"
   });
 
   const snake = toSnakeCase(makeEnvelope({ fileKey: "local", elements: [el] }));
-  assert.equal(snake.file_name, "the scare co.");
+  assert.equal(snake.file_name, "example studio.");
   assert.equal(snake.artboard_count, 1);
   assert.equal(snake.artboards[0].id, "13:16");
   assert.equal(snake.artboards[0].name, "logo");
@@ -360,7 +360,7 @@ test("toIndexDocument: pure projection omits PII (creator/photo), operational st
     height: 100,
     pageName: "Branding",
     fileKey: "FileXYZ",
-    fileName: "The Scare Co.",
+    fileName: "Example Studio.",
     creator: { id: "u1", name: "Weaver", photoUrl: "https://example.com/weaver.png" },
     classification: { elementType: "logo", classification: { reason: "logo name" } },
     component: {
@@ -372,12 +372,12 @@ test("toIndexDocument: pure projection omits PII (creator/photo), operational st
     },
   });
 
-  const doc = toIndexDocument(el, { fileName: "The Scare Co." });
+  const doc = toIndexDocument(el, { fileName: "Example Studio." });
   assert.equal(doc.id, "13:16");
   assert.equal(doc.name, "Primary Logo");
   assert.equal(doc.elementType, "logo");
   assert.equal(doc.componentSetName, "Logo Set");
-  assert.equal(doc.fileName, "The Scare Co.");
+  assert.equal(doc.fileName, "Example Studio.");
   assert.equal(doc.fileKey, "FileXYZ");
   assert.equal(doc.textTruncated, false);
   assert.ok(Array.isArray(doc.fonts));
@@ -466,7 +466,7 @@ test("validateElementV3: accepts optional png2x and opaque string IDs", () => {
 });
 
 test("plugin/schema/element-v3.schema.json: validates machine-readable JSON Schema matches Schema 3 rules", () => {
-  const schemaPath = path.resolve(__dirname, "../schema/element-v3.schema.json");
+  const schemaPath = fileURLToPath(new URL("../schema/element-v3.schema.json", import.meta.url));
   assert.ok(fs.existsSync(schemaPath), "plugin/schema/element-v3.schema.json must exist");
   const schema = JSON.parse(fs.readFileSync(schemaPath, "utf-8"));
 

@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { spawn, type ChildProcess } from "node:child_process";
 import * as http from "node:http";
 import * as net from "node:net";
@@ -54,7 +55,7 @@ export class CdpHarness {
     this.cdpPort = await this.getFreePort();
     this.httpPort = await this.getFreePort();
 
-    const uiHtmlPath = path.resolve(__dirname, "../src/ui.html");
+    const uiHtmlPath = fileURLToPath(new URL("../src/ui.html", import.meta.url));
 
     // Local HTTP server to serve the container and ui.html
     this.httpServer = http.createServer((req, res) => {

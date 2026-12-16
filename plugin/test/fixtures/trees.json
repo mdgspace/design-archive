@@ -338,7 +338,7 @@
     },
     {
       "name": "fragment-cluster",
-      "description": "Asset board containing download packs with loose atom paths inside -> the pack carrier is the element, not its fragments (real-file evidence from 'the scare co.' Frame 2)",
+      "description": "Asset board containing download packs with loose atom paths inside -> the pack carrier is the element, not its fragments (synthetic Frame 2 fixture)",
       "granularity": "balanced",
       "tree": {
         "id": "page",

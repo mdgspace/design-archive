@@ -76,7 +76,7 @@ test("analyzeSubtree: handles mixed text fonts and styled text segments", () => 
         name: "Headline",
         type: "TEXT",
         visible: true,
-        characters: "Welcome to The Scare Co. Spooky Season",
+        characters: "Welcome to Example Studio. Spooky Season",
         hasMissingFont: false,
         getStyledTextSegments: () => [
           {
@@ -146,7 +146,7 @@ test("analyzeSubtree: handles mixed text fonts and styled text segments", () => 
 
   // Text content extraction
   const textRes = extractTextContent(stats);
-  assert.equal(textRes.text, "Welcome to The Scare Co. Spooky Season");
+  assert.equal(textRes.text, "Welcome to Example Studio. Spooky Season");
   assert.equal(textRes.truncated, false);
 
   // Tokens v1 extraction
