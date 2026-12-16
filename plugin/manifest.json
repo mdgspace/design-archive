@@ -1,0 +1,16 @@
+{
+  "name": "dez-Archive Exporter",
+  "id": "dez-archive-exporter",
+  "api": "1.0.0",
+  "main": "dist/code.js",
+  "ui": "src/ui.html",
+  "editorType": ["figma"],
+  "permissions": ["currentuser"],
+  "documentAccess": "dynamic-page",
+  "enablePrivatePluginApi": true,
+  "networkAccess": {
+    "allowedDomains": ["none"],
+    "devAllowedDomains": ["http://localhost:8787"],
+    "reasoning": "Upload renders and extracted design tokens to the dez-Archive ingestion backend"
+  }
+}

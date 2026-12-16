@@ -1,0 +1,16 @@
+node_modules/
+plugin/dist/
+__pycache__/
+*.py[cod]
+*.log
+.env
+.env.*
+*.pem
+*.key
+*.token
+*credentials*
+*secret*
+*.zip
+/*_search_ready.json
+/*_bundle/
+/docs/

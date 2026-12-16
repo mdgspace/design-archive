@@ -1,0 +1,219 @@
+{
+  "schemaVersion": 3,
+  "batchId": "example-batch",
+  "fileKey": null,
+  "fileKeySource": "unknown",
+  "fileName": "Example archive",
+  "pluginVersion": "1.0.0",
+  "exportedAt": "2026-10-30T00:00:00.000Z",
+  "exportedBy": null,
+  "scope": {
+    "kind": "selection",
+    "pageIds": [
+      "page:1"
+    ],
+    "pageNames": [
+      "Examples"
+    ]
+  },
+  "granularity": "balanced",
+  "elementCount": 2,
+  "warnings": [],
+  "elements": [
+    {
+      "id": "source 1",
+      "clientElementId": "source_20_1",
+      "name": "red icon",
+      "elementType": "icon",
+      "classification": {
+        "reason": "vector drawing"
+      },
+      "categoryTags": [
+        "icon",
+        "red",
+        "examples",
+        "vector-only",
+        "transparent"
+      ],
+      "dimensions": {
+        "width": 35,
+        "height": 125,
+        "aspectRatio": 0.28
+      },
+      "renders": {
+        "png1x": {
+          "width": 37,
+          "height": 126,
+          "scale": 1
+        }
+      },
+      "fonts": [],
+      "palette": [],
+      "paletteStats": [],
+      "textContent": "",
+      "textTruncated": false,
+      "tokens": {
+        "fonts": [],
+        "fontWeights": [],
+        "palette": [],
+        "aggregatedText": ""
+      },
+      "nodeType": "VECTOR",
+      "nodePath": [
+        "Examples",
+        "red icon"
+      ],
+      "nodePathIds": [
+        "source 1"
+      ],
+      "component": null,
+      "deepLink": null,
+      "pageName": "Examples",
+      "fileKey": null,
+      "creator": null,
+      "exportedAt": "2026-10-30T00:00:00.000Z",
+      "contentHash": "sha256:e7e1ab213070ee57fdcddbab092d11a953df7cdee58a484f5adafb051ca98d26",
+      "contentHashScope": "png_1x",
+      "assetFiles": {
+        "png1x": {
+          "filename": "red-icon_source_20_1_1x.png",
+          "mime": "image/png",
+          "bytes": 24,
+          "sha256": "e7e1ab213070ee57fdcddbab092d11a953df7cdee58a484f5adafb051ca98d26",
+          "status": "ok"
+        }
+      },
+      "flags": {
+        "hasRaster": false,
+        "hasEffects": false,
+        "hasMissingFont": false,
+        "isMasked": false,
+        "isTopLevel": false,
+        "isTransparent": true,
+        "oversize": false
+      },
+      "source": {
+        "discoveredBy": "user_selection",
+        "scanRootId": "source 1",
+        "granularity": "balanced"
+      },
+      "decision": {
+        "boundary": "complete_asset",
+        "signals": [
+          "user_selection"
+        ],
+        "reviewRequired": false
+      },
+      "boundingBox": {
+        "x": 0,
+        "y": 0,
+        "width": 35,
+        "height": 125
+      },
+      "archiveStatus": "new",
+      "warnings": []
+    },
+    {
+      "id": "source_20_1",
+      "clientElementId": "source_5f_20_5f_1",
+      "name": "red icon",
+      "elementType": "icon",
+      "classification": {
+        "reason": "vector drawing"
+      },
+      "categoryTags": [
+        "icon",
+        "red",
+        "examples",
+        "vector-only",
+        "transparent"
+      ],
+      "dimensions": {
+        "width": 35,
+        "height": 125,
+        "aspectRatio": 0.28
+      },
+      "renders": {
+        "png1x": {
+          "width": 37,
+          "height": 126,
+          "scale": 1
+        }
+      },
+      "fonts": [],
+      "palette": [],
+      "paletteStats": [],
+      "textContent": "",
+      "textTruncated": false,
+      "tokens": {
+        "fonts": [],
+        "fontWeights": [],
+        "palette": [],
+        "aggregatedText": ""
+      },
+      "nodeType": "VECTOR",
+      "nodePath": [
+        "Examples",
+        "red icon"
+      ],
+      "nodePathIds": [
+        "source_20_1"
+      ],
+      "component": null,
+      "deepLink": null,
+      "pageName": "Examples",
+      "fileKey": null,
+      "creator": null,
+      "exportedAt": "2026-10-30T00:00:00.000Z",
+      "contentHash": "sha256:e7e1ab213070ee57fdcddbab092d11a953df7cdee58a484f5adafb051ca98d26",
+      "contentHashScope": "png_1x",
+      "assetFiles": {
+        "png1x": {
+          "filename": "red-icon_source_5f_20_5f_1_1x.png",
+          "mime": "image/png",
+          "bytes": 24,
+          "sha256": "e7e1ab213070ee57fdcddbab092d11a953df7cdee58a484f5adafb051ca98d26",
+          "status": "ok"
+        }
+      },
+      "flags": {
+        "hasRaster": false,
+        "hasEffects": false,
+        "hasMissingFont": false,
+        "isMasked": false,
+        "isTopLevel": false,
+        "isTransparent": true,
+        "oversize": false
+      },
+      "source": {
+        "discoveredBy": "user_selection",
+        "scanRootId": "source_20_1",
+        "granularity": "balanced"
+      },
+      "decision": {
+        "boundary": "complete_asset",
+        "signals": [
+          "user_selection"
+        ],
+        "reviewRequired": false
+      },
+      "boundingBox": {
+        "x": 0,
+        "y": 0,
+        "width": 35,
+        "height": 125
+      },
+      "archiveStatus": "new",
+      "warnings": []
+    }
+  ],
+  "exportReport": {
+    "requestedIds": [
+      "source 1",
+      "source_20_1"
+    ],
+    "failed": [],
+    "skippedIds": [],
+    "complete": true
+  }
+}
